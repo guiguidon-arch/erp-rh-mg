@@ -263,6 +263,13 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   https://erp-rh-mg.vercel.app e Redirect URLs com
   https://erp-rh-mg.vercel.app/** e http://localhost:5173/** (o padrão era
   localhost, o que fazia o convite abrir "localhost" e falhar).
+- [x] Chave PIX no cadastro do funcionário (migration `0012_pix.sql`):
+  `pix_tipo` (telefone/cpf/email/aleatoria/agencia_conta) + `pix_chave`. Com
+  "Agência e conta", a chave fica travada (não é gravada) e agência + conta
+  passam a ser obrigatórias (no formulário e por constraint no banco).
+  Ainda NÃO incluída nos PDFs (ficha de cadastro segue o modelo do usuário).
+  Regra: publicar código que usa coluna nova só DEPOIS de rodar a migration
+  no Supabase — senão o formulário de funcionário quebra ao salvar.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

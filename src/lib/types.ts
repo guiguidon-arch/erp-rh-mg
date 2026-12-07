@@ -12,6 +12,15 @@ export interface Obra {
 export type StatusFuncionario = 'ativo' | 'afastado' | 'ferias' | 'desligado'
 export type TipoContrato = 'CLT' | 'Estágio' | 'Diarista' | 'Empreita'
 export type TipoConta = 'corrente' | 'poupanca' | 'salario'
+export type TipoChavePix = 'telefone' | 'cpf' | 'email' | 'aleatoria' | 'agencia_conta'
+
+export const tipoChavePixLabel: Record<TipoChavePix, string> = {
+  telefone: 'Telefone',
+  cpf: 'CPF',
+  email: 'E-mail',
+  aleatoria: 'Aleatória',
+  agencia_conta: 'Agência e conta',
+}
 export type RacaCor = 'Branca' | 'Preta' | 'Parda' | 'Amarela' | 'Indígena' | 'Não informado'
 export type EstadoCivil = 'Solteiro(a)' | 'Casado(a)' | 'Divorciado(a)' | 'Viúvo(a)' | 'União Estável'
 export type Sexo = 'Masculino' | 'Feminino'
@@ -50,6 +59,8 @@ export interface Funcionario {
   agencia: string | null
   conta: string | null
   tipo_conta: TipoConta | null
+  pix_tipo: TipoChavePix | null
+  pix_chave: string | null
   vale_transporte: boolean | null
   tipo_transporte: string | null
 

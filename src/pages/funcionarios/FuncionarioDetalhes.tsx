@@ -30,6 +30,7 @@ import type {
   StatusFuncionario,
   TipoDocumentoAssinatura,
 } from '../../lib/types'
+import { tipoChavePixLabel } from '../../lib/types'
 
 const tipoDocumentoLabel: Record<TipoDocumentoAssinatura, string> = {
   ficha_registro: 'Ficha de Cadastro de Empregado',
@@ -641,6 +642,14 @@ export default function FuncionarioDetalhes() {
             {funcionario.tipo_conta === 'poupanca' && 'Conta poupança'}
             {funcionario.tipo_conta === 'salario' && 'Conta salário'}
             {!funcionario.tipo_conta && '—'}
+          </dd>
+          <dt style={{ color: 'var(--text-muted)' }}>Chave PIX</dt>
+          <dd style={{ margin: 0 }}>
+            {!funcionario.pix_tipo
+              ? '—'
+              : funcionario.pix_tipo === 'agencia_conta'
+                ? `Agência e conta (Ag. ${funcionario.agencia ?? '—'} / Conta ${funcionario.conta ?? '—'})`
+                : `${tipoChavePixLabel[funcionario.pix_tipo]}: ${funcionario.pix_chave ?? '—'}`}
           </dd>
           <dt style={{ color: 'var(--text-muted)' }}>Vale-transporte</dt>
           <dd style={{ margin: 0 }}>

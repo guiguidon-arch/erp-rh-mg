@@ -9,9 +9,11 @@ import type {
   RacaCor,
   Sexo,
   StatusFuncionario,
+  TipoChavePix,
   TipoContrato,
   TipoConta,
 } from '../../lib/types'
+import { tipoChavePixLabel } from '../../lib/types'
 
 const vazio = {
   nome: '',
@@ -46,6 +48,8 @@ const vazio = {
   agencia: '',
   conta: '',
   tipo_conta: '' as TipoConta | '',
+  pix_tipo: '' as TipoChavePix | '',
+  pix_chave: '',
   vale_transporte: '' as '' | 'sim' | 'nao',
   tipo_transporte: '',
 
@@ -143,6 +147,8 @@ export default function FuncionarioForm() {
             agencia: data.agencia ?? '',
             conta: data.conta ?? '',
             tipo_conta: data.tipo_conta ?? '',
+            pix_tipo: data.pix_tipo ?? '',
+            pix_chave: data.pix_chave ?? '',
             vale_transporte: boolParaSimNao(data.vale_transporte),
             tipo_transporte: data.tipo_transporte ?? '',
 
@@ -171,6 +177,8 @@ export default function FuncionarioForm() {
   }
 
   const jornadaBloqueada = form.tipo_contrato === 'Empreita'
+  // PIX por "agência e conta": a chave não é digitada, e agência/conta passam a ser obrigatórias
+  const pixPorAgenciaConta = form.pix_tipo === 'agencia_conta'
   const casado = form.estado_civil === 'Casado(a)' || form.estado_civil === 'União Estável'
 
   function setTipoContrato(valor: TipoContrato) {
@@ -235,6 +243,11 @@ export default function FuncionarioForm() {
       return
     }
 
+    if (pixPorAgenciaConta && (!form.agencia.trim() || !form.conta.trim())) {
+      setError('PIX por "Agência e conta": preencha a agência e a conta nos dados bancários.')
+      return
+    }
+
     setSalvando(true)
 
     const payload = {
@@ -270,6 +283,8 @@ export default function FuncionarioForm() {
       agencia: form.agencia || null,
       conta: form.conta || null,
       tipo_conta: form.tipo_conta || null,
+      pix_tipo: form.pix_tipo || null,
+      pix_chave: pixPorAgenciaConta ? null : form.pix_chave.trim() || null,
       vale_transporte: simNaoParaBool(form.vale_transporte),
       tipo_transporte: form.tipo_transporte || null,
 
@@ -584,14 +599,24 @@ export default function FuncionarioForm() {
             <input id="banco" value={form.banco} onChange={(e) => set('banco', e.target.value)} />
           </div>
           <div>
-            <label htmlFor="agencia">Agência</label>
-            <input id="agencia" value={form.agencia} onChange={(e) => set('agencia', e.target.value)} />
+            <label htmlFor="agencia">Agência{pixPorAgenciaConta && ' *'}</label>
+            <input
+              id="agencia"
+              value={form.agencia}
+              onChange={(e) => set('agencia', e.target.value)}
+              required={pixPorAgenciaConta}
+            />
           </div>
         </div>
         <div className="form-row">
           <div>
-            <label htmlFor="conta">Conta</label>
-            <input id="conta" value={form.conta} onChange={(e) => set('conta', e.target.value)} />
+            <label htmlFor="conta">Conta{pixPorAgenciaConta && ' *'}</label>
+            <input
+              id="conta"
+              value={form.conta}
+              onChange={(e) => set('conta', e.target.value)}
+              required={pixPorAgenciaConta}
+            />
           </div>
           <div>
             <label htmlFor="tipo_conta">Tipo de conta</label>
@@ -601,6 +626,50 @@ export default function FuncionarioForm() {
               <option value="poupanca">Conta poupança</option>
               <option value="salario">Conta salário</option>
             </select>
+          </div>
+        </div>
+
+        <div className="form-row">
+          <div>
+            <label htmlFor="pix_tipo">Tipo de chave</label>
+            <select
+              id="pix_tipo"
+              value={form.pix_tipo}
+              onChange={(e) => set('pix_tipo', e.target.value as TipoChavePix | '')}
+            >
+              <option value="">Selecione...</option>
+              {(Object.keys(tipoChavePixLabel) as TipoChavePix[]).map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {tipoChavePixLabel[tipo]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="pix_chave">Chave PIX</label>
+            <input
+              id="pix_chave"
+              value={
+                pixPorAgenciaConta
+                  ? form.agencia || form.conta
+                    ? `Ag. ${form.agencia || '—'} / Conta ${form.conta || '—'}`
+                    : 'Usa a agência e a conta acima'
+                  : form.pix_chave
+              }
+              onChange={(e) => set('pix_chave', e.target.value)}
+              disabled={pixPorAgenciaConta}
+              placeholder={
+                form.pix_tipo === 'telefone'
+                  ? '(15) 99999-9999'
+                  : form.pix_tipo === 'cpf'
+                    ? '000.000.000-00'
+                    : form.pix_tipo === 'email'
+                      ? 'nome@exemplo.com'
+                      : form.pix_tipo === 'aleatoria'
+                        ? 'Ex.: 1a2b3c4d-...'
+                        : ''
+              }
+            />
           </div>
         </div>
 
