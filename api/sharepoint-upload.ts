@@ -48,8 +48,28 @@ interface Destino {
  * Descobre a pasta a partir do endereço copiado do navegador. O Graph aceita
  * qualquer link de arquivo/pasta do SharePoint no formato "u!" + base64url.
  */
-async function resolverPasta(endereco: string, token: string): Promise<Destino> {
-  const codificado = 'u!' + Buffer.from(endereco.trim()).toString('base64url')
+/**
+ * Endereços copiados da barra do navegador com a pasta aberta costumam vir
+ * assim: .../Forms/AllItems.aspx?id=%2Fsites%2FSite%2FDocumentos%2FPasta&viewid=...
+ * O caminho real da pasta está no parâmetro "id"; montamos o endereço direto.
+ */
+function normalizarEnderecoPasta(endereco: string): string {
+  const texto = endereco.trim()
+  try {
+    const url = new URL(texto)
+    const id = url.searchParams.get('id') || url.searchParams.get('RootFolder')
+    if (id && id.startsWith('/')) {
+      return `${url.origin}${id.split('/').map(encodeURIComponent).join('/')}`
+    }
+    return `${url.origin}${url.pathname.replace(/\/Forms\/[^/]+\.aspx$/i, '').replace(/\/+$/, '')}`
+  } catch {
+    return texto
+  }
+}
+
+async function resolverPasta(enderecoOriginal: string, token: string): Promise<Destino> {
+  const endereco = normalizarEnderecoPasta(enderecoOriginal)
+  const codificado = 'u!' + Buffer.from(endereco).toString('base64url')
   const resposta = await fetch(
     `https://graph.microsoft.com/v1.0/shares/${codificado}/driveItem?$select=id,name,webUrl,folder,parentReference`,
     { headers: { Authorization: `Bearer ${token}` } }
