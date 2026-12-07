@@ -79,7 +79,18 @@ const classeStatus: Record<StatusFuncionario, string> = {
   desligado: 'perigo',
 }
 
-type Aba = 'dados' | 'documentos' | 'dependentes' | 'epis' | 'historico'
+// A "obra" Escritório agrupa o pessoal administrativo — conta como sem obra
+// (sem Ficha de EPI; no SharePoint vai direto para Funcionários/<Nome>)
+function obraEhEscritorio(nome: string | null | undefined): boolean {
+  return (nome ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase()
+    .startsWith('escritorio')
+}
+
+type Aba ='dados' | 'documentos' | 'dependentes' | 'epis' | 'historico'
 const ABAS_VALIDAS: Aba[] = ['dados', 'documentos', 'dependentes', 'epis', 'historico']
 
 const tipoHistoricoLabel: Record<HistoricoFuncionario['tipo'], string> = {
@@ -592,8 +603,8 @@ export default function FuncionarioDetalhes() {
             ...(funcionario.tipo_contrato !== 'Estágio' ? (['ficha_epi'] as const) : []),
           ] as TipoDocumentoAssinatura[]
         ).map((tipo) => {
-          // Ficha de EPI só faz sentido para quem está alocado em obra
-          const semObra = tipo === 'ficha_epi' && !funcionario.obra_id
+          // Ficha de EPI só faz sentido para quem está alocado em obra ("Escritório" não conta)
+          const semObra = tipo === 'ficha_epi' && (!funcionario.obra_id || obraEhEscritorio(funcionario.obra?.nome))
           const jaAssinado = envios.some((e) => e.tipo_documento === tipo && e.status === 'assinado')
           return (
             <div key={tipo} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
@@ -609,7 +620,7 @@ export default function FuncionarioDetalhes() {
                 {enviandoAssinatura === tipo ? 'Enviando...' : 'Enviar p/ assinatura (Autentique)'}
               </button>
               {jaAssinado && <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>✓ Já assinado</span>}
-              {semObra && <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Não se aplica (sem obra vinculada)</span>}
+              {semObra && <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Não se aplica (escritório / sem obra)</span>}
             </div>
           )
         })}

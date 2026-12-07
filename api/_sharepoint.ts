@@ -189,7 +189,18 @@ export async function testarSharePoint(config: ConfigSharePoint) {
  */
 export function subpastasFuncionario(nome: string, obra: string | null | undefined): string[] {
   const obraLimpa = obra?.trim()
-  return ['Funcionários', ...(obraLimpa ? [obraLimpa] : []), nome]
+  const usarPastaDaObra = obraLimpa && !obraEhEscritorio(obraLimpa)
+  return ['Funcionários', ...(usarPastaDaObra ? [obraLimpa] : []), nome]
+}
+
+/** A "obra" Escritório agrupa o pessoal administrativo — conta como sem obra. */
+function obraEhEscritorio(nome: string): boolean {
+  return nome
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toLowerCase()
+    .startsWith('escritorio')
 }
 
 /**
