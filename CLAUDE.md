@@ -296,6 +296,13 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   Pastas no SharePoint: `Funcionários/<Obra>/<Nome>` (sem obra vinculada,
   ex.: escritório/ADM → `Funcionários/<Nome>`) e `Prestadores/<Razão social>`;
   a obra usada é a atual do funcionário no momento do arquivamento.
+  Documentos anexados manualmente (RG, CPF, comprovantes...) também vão
+  para a pasta do colaborador no SharePoint, como "<Categoria> - <arquivo>":
+  o app chama `api/sharepoint-documento.ts` logo após anexar (o servidor
+  baixa do Storage com a service key, sem limite de tamanho do navegador).
+  Com a chave CRON_SECRET e `{ "todos": true }` reenvia todos os anexos
+  manuais (usado uma vez em 2026-12-07 para os 3 que já existiam). Excluir
+  um documento no ERP NÃO apaga a cópia do SharePoint (fica como arquivo).
   Botão "Excluir envio" no histórico de assinaturas (só para envios ainda sem
   PDF assinado arquivado; não apaga nada na Autentique).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
