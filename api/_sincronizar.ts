@@ -36,7 +36,7 @@ interface Envio {
   storage_path_assinado: string | null
   funcionario_id: string | null
   prestador_id: string | null
-  funcionario: { nome: string } | null
+  funcionario: { nome: string; obra: { nome: string } | null } | null
   prestador: { razao_social: string } | null
 }
 
@@ -67,7 +67,7 @@ export async function sincronizarEnvios(envioIds?: string[]): Promise<ResultadoS
 
   let consulta = supabase
     .from('envios_assinatura')
-    .select('*, funcionario:funcionarios(nome), prestador:prestadores(razao_social)')
+    .select('*, funcionario:funcionarios(nome, obra:obras(nome)), prestador:prestadores(razao_social)')
     .or('status.eq.enviado,and(status.eq.assinado,storage_path_assinado.is.null)')
     .order('created_at', { ascending: true })
     .limit(50)
@@ -144,7 +144,11 @@ async function sincronizarUm(supabase: ReturnType<typeof clienteAdmin>, envio: E
 
     // Cópia no SharePoint (opcional; uma falha aqui não desfaz o arquivamento)
     try {
-      const subpastas = envio.funcionario_id ? ['Funcionários', nomePessoa] : ['Prestadores', nomePessoa]
+      // Funcionário de obra: Funcionários/<Obra>/<Nome>; sem obra (escritório/ADM): Funcionários/<Nome>
+      const obra = envio.funcionario?.obra?.nome?.trim()
+      const subpastas = envio.funcionario_id
+        ? ['Funcionários', ...(obra ? [obra] : []), nomePessoa]
+        : ['Prestadores', nomePessoa]
       const sp = await enviarArquivoSharePoint(`${resultado.documento} (assinado).pdf`, doc.arquivoBase64, subpastas)
       resultado.sharepoint = sp.configurado ? 'enviado' : 'nao_configurado'
     } catch (erroSp) {
