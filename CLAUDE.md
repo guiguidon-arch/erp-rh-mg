@@ -279,8 +279,20 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   Autentique (documentos pendentes). A resposta do status agora inclui a
   lista `assinaturas` (quem já assinou). Status é verificado automaticamente
   ao abrir a página do funcionário/prestador (documentos pendentes), além do
-  botão "Verificar status". Automação total (sem abrir página) exigiria
-  webhook da Autentique + `SUPABASE_SERVICE_ROLE_KEY` na Vercel — não feito.
+  botão "Verificar status".
+- [x] Automação total das assinaturas (2026-12-07): todo o processo (consultar
+  Autentique → arquivar PDF no Storage + seção Documentos → cópia no
+  SharePoint) agora roda NO SERVIDOR (`api/_sincronizar.ts`, com a chave
+  `SUPABASE_SERVICE_ROLE_KEY`), pelo endpoint `api/autentique-sincronizar.ts`.
+  Ele é chamado por: (1) webhook da Autentique
+  (`https://erp-rh-mg.vercel.app/api/autentique-sincronizar?chave=<CRON_SECRET>`;
+  o corpo do webhook é ignorado, o servidor sempre reconsulta a Autentique);
+  (2) cron diário da Vercel (`vercel.json`, 11:00 UTC = 08:00 Brasília, envia
+  `Bearer CRON_SECRET`); (3) o app, ao abrir a página ou clicar "Verificar
+  status" (usuário logado). Arquivamento é idempotente (update condicional em
+  `storage_path_assinado is null`). Lógica compartilhada em `api/_autentique.ts`
+  e `api/_sharepoint.ts`. Variáveis novas na Vercel: `SUPABASE_SERVICE_ROLE_KEY`
+  e `CRON_SECRET`.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

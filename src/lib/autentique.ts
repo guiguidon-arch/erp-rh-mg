@@ -85,6 +85,32 @@ export async function verificarStatusAssinatura(documentId: string, incluirArqui
   }
 }
 
+export interface ResultadoSincronizacao {
+  envioId: string
+  documento: string
+  status: string
+  arquivado: boolean
+  sharepoint: 'enviado' | 'nao_configurado' | null
+  erro: string | null
+}
+
+/**
+ * Pede ao servidor para conferir na Autentique os envios informados e, se
+ * assinados, arquivar o PDF no ERP e no SharePoint. É o mesmo processo que o
+ * webhook da Autentique e o cron diário disparam sozinhos.
+ */
+export async function sincronizarAssinaturas(envioIds: string[]): Promise<ResultadoSincronizacao[]> {
+  const resposta = await chamarApi('/api/autentique-sincronizar', { envioIds })
+
+  const dados = await resposta.json().catch(() => ({}))
+
+  if (!resposta.ok) {
+    throw new Error(dados.error || 'Erro ao sincronizar assinaturas.')
+  }
+
+  return dados.resultados as ResultadoSincronizacao[]
+}
+
 export async function base64ParaBlob(base64: string): Promise<Blob> {
   const resposta = await fetch(`data:application/pdf;base64,${base64}`)
   return resposta.blob()

@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { formatarCnpj } from '../../lib/cnpj'
 import { formatarData } from '../../lib/formatters'
 import { gerarBlobPdf, gerarEAbrirPdf } from '../../lib/gerarPdf'
-import { base64ParaBlob, enviarParaAssinatura, enviarParaSharePoint, verificarStatusAssinatura } from '../../lib/autentique'
+import { enviarParaAssinatura, sincronizarAssinaturas } from '../../lib/autentique'
 import { EMPRESA } from '../../lib/empresa'
 import { ContratoPrestacaoServicos } from '../../pdf/ContratoPrestacaoServicos'
 import type { ContratoPrestador, EnvioAssinatura, Obra, Prestador } from '../../lib/types'
@@ -28,6 +28,8 @@ export default function PrestadorDetalhes() {
   const [gerandoPdf, setGerandoPdf] = useState<string | null>(null)
   const [enviandoAssinatura, setEnviandoAssinatura] = useState<string | null>(null)
   const [verificandoStatus, setVerificandoStatus] = useState<string | null>(null)
+  // Aviso da seção de assinaturas (não usa setError, que trocaria a página toda pela mensagem)
+  const [avisoAssinatura, setAvisoAssinatura] = useState<string | null>(null)
 
   const [escopoServico, setEscopoServico] = useState('')
   const [valorTotal, setValorTotal] = useState('')
@@ -169,68 +171,26 @@ export default function PrestadorDetalhes() {
     verificacaoAutomaticaFeita.current = id ?? null
     const pendentes = envios.filter((e) => e.status === 'enviado' || (e.status === 'assinado' && !e.storage_path_assinado))
     if (pendentes.length === 0) return
-    ;(async () => {
-      for (const envio of pendentes) {
-        await atualizarStatusEnvio(envio, false)
-      }
-      carregar(false)
-    })()
+    sincronizar(
+      pendentes.map((e) => e.id),
+      null
+    )
   }, [prestador, envios, id])
 
-  async function atualizarStatusEnvio(envio: EnvioAssinatura, recarregar = true) {
-    setVerificandoStatus(envio.id)
-    setError(null)
+  // Confere no servidor (que também arquiva o PDF assinado e manda ao SharePoint).
+  // envioClicado = null quando é a verificação automática.
+  async function sincronizar(envioIds: string[], envioClicado: string | null) {
+    setVerificandoStatus(envioClicado ?? 'auto')
+    if (envioClicado) setAvisoAssinatura(null)
 
     try {
-      const precisaArquivar = !envio.storage_path_assinado
-      const { status, linkDocumento, arquivoBase64 } = await verificarStatusAssinatura(
-        envio.autentique_document_id,
-        precisaArquivar
-      )
-
-      // Arquiva o PDF assinado no Storage do sistema
-      let storagePathAssinado = envio.storage_path_assinado
-      if (status === 'assinado' && arquivoBase64 && !storagePathAssinado) {
-        const blob = await base64ParaBlob(arquivoBase64)
-        const caminho = `prestadores/${id}/assinados/contrato-${Date.now()}.pdf`
-
-        const { error: erroUpload } = await supabase.storage
-          .from('documentos-funcionarios')
-          .upload(caminho, blob, { contentType: 'application/pdf' })
-
-        if (erroUpload) {
-          setError(`Status atualizado, mas falhou ao arquivar o PDF assinado: ${erroUpload.message}`)
-        } else {
-          storagePathAssinado = caminho
-
-          // Cópia automática no SharePoint da empresa (se a integração estiver configurada)
-          try {
-            await enviarParaSharePoint(
-              arquivoBase64,
-              `Contrato de Prestação de Serviços - ${prestador?.razao_social ?? 'prestador'} (assinado).pdf`,
-              ['Prestadores', prestador?.razao_social ?? 'Sem nome']
-            )
-          } catch (erroSp) {
-            setError(
-              `Documento arquivado no sistema, mas falhou o envio ao SharePoint: ${erroSp instanceof Error ? erroSp.message : 'erro desconhecido'}`
-            )
-          }
-        }
-      }
-
-      const { error: erroUpdate } = await supabase
-        .from('envios_assinatura')
-        .update({ status, link_documento: linkDocumento, storage_path_assinado: storagePathAssinado })
-        .eq('id', envio.id)
-
-      if (erroUpdate) {
-        setError(erroUpdate.message)
-        return
-      }
-
-      if (recarregar) carregar(false)
+      const resultados = await sincronizarAssinaturas(envioIds)
+      const erros = resultados.filter((r) => r.erro).map((r) => `${r.documento}: ${r.erro}`)
+      if (erros.length > 0) setAvisoAssinatura(erros.join(' | '))
+      else if (envioClicado && resultados.length === 0) setAvisoAssinatura('Este documento já está atualizado.')
+      carregar(false)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao verificar status.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao verificar status.')
     } finally {
       setVerificandoStatus(null)
     }
@@ -414,6 +374,10 @@ export default function PrestadorDetalhes() {
       {envios.length > 0 && (
         <section style={{ marginTop: 24, marginBottom: 24 }}>
           <h2>Histórico de assinaturas</h2>
+          {verificandoStatus === 'auto' && (
+            <p style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>Conferindo assinaturas na Autentique...</p>
+          )}
+          {avisoAssinatura && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoAssinatura}</p>}
           <table>
             <thead>
               <tr>
@@ -430,7 +394,7 @@ export default function PrestadorDetalhes() {
                   </td>
                   <td>{formatarData(envio.created_at)}</td>
                   <td style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" disabled={verificandoStatus !== null} onClick={() => atualizarStatusEnvio(envio)}>
+                    <button type="button" disabled={verificandoStatus !== null} onClick={() => sincronizar([envio.id], envio.id)}>
                       {verificandoStatus === envio.id ? 'Verificando...' : 'Verificar status'}
                     </button>
                     {(envio.storage_path_assinado || envio.link_documento) && (
