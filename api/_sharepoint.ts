@@ -184,13 +184,24 @@ export async function testarSharePoint(config: ConfigSharePoint) {
 }
 
 /**
- * Grava um PDF no SharePoint. Retorna { configurado: false } quando a
- * integração não está configurada (as variáveis são opcionais).
+ * Pasta do funcionário no SharePoint: Funcionários/<Obra>/<Nome>, ou
+ * Funcionários/<Nome> quando não está alocado em obra (escritório/ADM).
+ */
+export function subpastasFuncionario(nome: string, obra: string | null | undefined): string[] {
+  const obraLimpa = obra?.trim()
+  return ['Funcionários', ...(obraLimpa ? [obraLimpa] : []), nome]
+}
+
+/**
+ * Grava um arquivo no SharePoint. `conteudo` pode ser texto em base64 ou os
+ * bytes do arquivo. Retorna { configurado: false } quando a integração não
+ * está configurada (as variáveis são opcionais).
  */
 export async function enviarArquivoSharePoint(
   nomeArquivo: string,
-  pdfBase64: string,
-  subpastas: string[] = []
+  conteudo: string | Buffer,
+  subpastas: string[] = [],
+  tipoConteudo = 'application/pdf'
 ): Promise<{ configurado: boolean; webUrl: string | null }> {
   const { config } = lerConfigSharePoint()
   if (!config) return { configurado: false, webUrl: null }
@@ -202,8 +213,8 @@ export async function enviarArquivoSharePoint(
   // O SharePoint cria automaticamente as pastas que ainda não existirem
   const respostaUpload = await fetch(`https://graph.microsoft.com/v1.0/${destino.base}:/${caminhoArquivo}:/content`, {
     method: 'PUT',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/pdf' },
-    body: Buffer.from(pdfBase64, 'base64'),
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': tipoConteudo },
+    body: typeof conteudo === 'string' ? Buffer.from(conteudo, 'base64') : conteudo,
   })
 
   const item = (await respostaUpload.json()) as { webUrl?: string; error?: { message: string } }

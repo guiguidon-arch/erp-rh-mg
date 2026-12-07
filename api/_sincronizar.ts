@@ -8,7 +8,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { consultarDocumento } from './_autentique.js'
-import { enviarArquivoSharePoint } from './_sharepoint.js'
+import { enviarArquivoSharePoint, subpastasFuncionario } from './_sharepoint.js'
 
 type TipoDocumento = 'ficha_registro' | 'contrato_experiencia' | 'contrato_prestacao' | 'ficha_epi'
 
@@ -49,7 +49,7 @@ export interface ResultadoSincronizacao {
   erro: string | null
 }
 
-function clienteAdmin() {
+export function clienteAdmin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !chave) {
@@ -144,10 +144,8 @@ async function sincronizarUm(supabase: ReturnType<typeof clienteAdmin>, envio: E
 
     // Cópia no SharePoint (opcional; uma falha aqui não desfaz o arquivamento)
     try {
-      // Funcionário de obra: Funcionários/<Obra>/<Nome>; sem obra (escritório/ADM): Funcionários/<Nome>
-      const obra = envio.funcionario?.obra?.nome?.trim()
       const subpastas = envio.funcionario_id
-        ? ['Funcionários', ...(obra ? [obra] : []), nomePessoa]
+        ? subpastasFuncionario(nomePessoa, envio.funcionario?.obra?.nome)
         : ['Prestadores', nomePessoa]
       const sp = await enviarArquivoSharePoint(`${resultado.documento} (assinado).pdf`, doc.arquivoBase64, subpastas)
       resultado.sharepoint = sp.configurado ? 'enviado' : 'nao_configurado'

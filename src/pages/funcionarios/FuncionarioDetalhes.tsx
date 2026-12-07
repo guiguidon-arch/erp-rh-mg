@@ -7,6 +7,7 @@ import { categoriaLabel, statusVencimento } from '../../lib/documentos'
 import { EPIS_PADRAO } from '../../lib/episPadrao'
 import { gerarBlobPdf, gerarEAbrirPdf } from '../../lib/gerarPdf'
 import {
+  copiarDocumentosParaSharePoint,
   enviarParaAssinatura,
   sincronizarAssinaturas,
   telefoneParaWhatsapp,
@@ -94,6 +95,7 @@ export default function FuncionarioDetalhes() {
   const [categoriaUpload, setCategoriaUpload] = useState<CategoriaDocumento | ''>('')
   const [vencimentoUpload, setVencimentoUpload] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [avisoDocumento, setAvisoDocumento] = useState<string | null>(null)
   const arquivoInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -348,25 +350,39 @@ export default function FuncionarioDetalhes() {
       return
     }
 
-    const { error: erroInsert } = await supabase.from('documentos_funcionario').insert({
-      funcionario_id: id,
-      categoria: categoriaUpload,
-      nome_arquivo: arquivo.name,
-      storage_path: caminho,
-      data_vencimento: vencimentoUpload || null,
-    })
-
-    setEnviando(false)
+    const { data: novoDoc, error: erroInsert } = await supabase
+      .from('documentos_funcionario')
+      .insert({
+        funcionario_id: id,
+        categoria: categoriaUpload,
+        nome_arquivo: arquivo.name,
+        storage_path: caminho,
+        data_vencimento: vencimentoUpload || null,
+      })
+      .select('id')
+      .single()
 
     if (erroInsert) {
+      setEnviando(false)
       setError(erroInsert.message)
       return
     }
 
+    // Cópia no SharePoint (mesma pasta dos documentos assinados do colaborador).
+    // Se falhar, o documento continua salvo no ERP — só avisa.
+    setAvisoDocumento(null)
+    try {
+      const erros = await copiarDocumentosParaSharePoint([novoDoc.id])
+      if (erros.length > 0) setAvisoDocumento(`Salvo no ERP, mas não foi para o SharePoint: ${erros.join(' | ')}`)
+    } catch (e) {
+      setAvisoDocumento(`Salvo no ERP, mas não foi para o SharePoint: ${e instanceof Error ? e.message : 'erro desconhecido'}`)
+    }
+
+    setEnviando(false)
     setCategoriaUpload('')
     setVencimentoUpload('')
     if (arquivoInputRef.current) arquivoInputRef.current.value = ''
-    carregar()
+    carregar(false)
   }
 
   async function baixarDocumento(doc: DocumentoFuncionario) {
@@ -745,6 +761,7 @@ export default function FuncionarioDetalhes() {
 
       <section style={{ marginTop: 24 }}>
         <h2>Documentos</h2>
+        {avisoDocumento && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoDocumento}</p>}
         {documentos.length === 0 && <p>Nenhum documento anexado ainda.</p>}
         {documentos.length > 0 && (
           <table>

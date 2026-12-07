@@ -1,6 +1,30 @@
 // Arquivos em api/ que começam com "_" não viram endpoints na Vercel —
 // este é só um ajudante usado pelas outras funções.
 
+import { timingSafeEqual } from 'node:crypto'
+
+function chaveConfere(recebida: string | undefined | null): boolean {
+  const esperada = process.env.CRON_SECRET
+  if (!esperada || !recebida) return false
+  const a = Buffer.from(recebida)
+  const b = Buffer.from(esperada)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/**
+ * Chamada automática (cron da Vercel, webhook da Autentique ou manutenção):
+ * traz a chave CRON_SECRET em "?chave=..." ou em "Authorization: Bearer ...".
+ */
+export function chamadaComChaveSecreta(req: {
+  query?: Record<string, string | string[] | undefined>
+  headers?: Record<string, string | string[] | undefined>
+}): boolean {
+  const chaveQuery = Array.isArray(req.query?.chave) ? req.query?.chave[0] : req.query?.chave
+  const cabecalho = req.headers?.authorization
+  const bearer = (Array.isArray(cabecalho) ? cabecalho[0] : cabecalho)?.replace(/^Bearer\s+/i, '')
+  return chaveConfere(chaveQuery) || chaveConfere(bearer)
+}
+
 /**
  * Confere se a requisição veio de um usuário logado no ERP.
  *

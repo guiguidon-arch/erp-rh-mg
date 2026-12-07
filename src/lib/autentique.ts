@@ -111,6 +111,20 @@ export async function sincronizarAssinaturas(envioIds: string[]): Promise<Result
   return dados.resultados as ResultadoSincronizacao[]
 }
 
+/**
+ * Manda ao SharePoint a cópia de documentos anexados na seção "Documentos"
+ * do funcionário. Retorna a lista de erros (vazia = tudo certo ou integração
+ * não configurada).
+ */
+export async function copiarDocumentosParaSharePoint(documentoIds: string[]): Promise<string[]> {
+  const resposta = await chamarApi('/api/sharepoint-documento', { documentoIds })
+  const dados = await resposta.json().catch(() => ({}))
+  if (!resposta.ok) throw new Error(dados.error || 'Erro ao enviar ao SharePoint.')
+  return ((dados.resultados ?? []) as Array<{ arquivo: string; erro: string | null }>)
+    .filter((r) => r.erro)
+    .map((r) => `${r.arquivo}: ${r.erro}`)
+}
+
 export async function base64ParaBlob(base64: string): Promise<Blob> {
   const resposta = await fetch(`data:application/pdf;base64,${base64}`)
   return resposta.blob()

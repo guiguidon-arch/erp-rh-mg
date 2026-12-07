@@ -1,5 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
-import { exigirUsuarioLogado } from './_auth.js'
+import { chamadaComChaveSecreta, exigirUsuarioLogado } from './_auth.js'
 import { sincronizarEnvios } from './_sincronizar.js'
 
 // Dá tempo de processar vários documentos (baixar PDF, Storage, SharePoint)
@@ -15,14 +14,6 @@ export const maxDuration = 60
  *  - um usuário logado no ERP (botão "Verificar status" / abrir a página),
  *    opcionalmente informando quais envios conferir em { envioIds: [...] }
  */
-function chaveSecretaConfere(recebida: string | undefined | null): boolean {
-  const esperada = process.env.CRON_SECRET
-  if (!esperada || !recebida) return false
-  const a = Buffer.from(recebida)
-  const b = Buffer.from(esperada)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
 export default async function handler(
   req: {
     method?: string
@@ -37,10 +28,7 @@ export default async function handler(
     return
   }
 
-  const chaveQuery = Array.isArray(req.query?.chave) ? req.query?.chave[0] : req.query?.chave
-  const cabecalho = req.headers?.authorization
-  const bearer = (Array.isArray(cabecalho) ? cabecalho[0] : cabecalho)?.replace(/^Bearer\s+/i, '')
-  const chamadaAutomatica = chaveSecretaConfere(chaveQuery) || chaveSecretaConfere(bearer)
+  const chamadaAutomatica = chamadaComChaveSecreta(req)
 
   let envioIds: string[] | undefined
   if (!chamadaAutomatica) {
