@@ -245,8 +245,14 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   endereço da pasta copiado da barra do navegador (resolvido pelo Graph via
   `/shares/u!<base64url>/driveItem`); os arquivos vão direto para dentro
   dela. O jeito antigo (`SHAREPOINT_SITE_URL` + `SHAREPOINT_PASTA`) continua
-  aceito. Pasta escolhida pelo usuário: "05 Recursos Humanos" da gestão
-  documental da M&G. O client secret do Entra vence em 24 meses.
+  aceito. Destino escolhido pelo usuário: a BIBLIOTECA de documentos "05
+  Recursos Humanos" do site `/sites/megempreendimentos.gestaodocumental`
+  (não é uma pasta — por isso o endereço precisa do `/sites/...`; o código
+  aceita o endereço com `/Forms/AllItems.aspx` e tem fallback que procura a
+  biblioteca entre os drives do site). App "ERP RH M&G" registrado no Entra
+  com Sites.ReadWrite.All + consentimento de admin; as 4 variáveis
+  `SHAREPOINT_*` configuradas na Vercel. Teste de conexão OK em produção em
+  2026-12-07. O client secret do Entra vence em 24 meses (~dez/2028).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
