@@ -279,7 +279,19 @@ export default function PrestadorDetalhes() {
                     <button type="button" disabled={gerandoPdf !== null} onClick={() => gerarPdfContrato(c)}>
                       {gerandoPdf === c.id ? 'Gerando...' : 'Baixar PDF'}
                     </button>
-                    <button type="button" disabled={enviandoAssinatura !== null} onClick={() => enviarAssinaturaContrato(c)}>
+                    <button
+                      type="button"
+                      disabled={
+                        enviandoAssinatura !== null ||
+                        envios.some((e) => e.contrato_prestador_id === c.id && e.status === 'assinado')
+                      }
+                      title={
+                        envios.some((e) => e.contrato_prestador_id === c.id && e.status === 'assinado')
+                          ? 'Este contrato já foi assinado'
+                          : undefined
+                      }
+                      onClick={() => enviarAssinaturaContrato(c)}
+                    >
                       {enviandoAssinatura === c.id ? 'Enviando...' : 'Enviar p/ assinatura'}
                     </button>
                     <button type="button" className="danger" onClick={() => removerContrato(c.id)}>

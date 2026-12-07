@@ -466,17 +466,28 @@ export default function FuncionarioDetalhes() {
             ...(funcionario.tipo_contrato === 'Empreita' ? (['contrato_prestacao'] as const) : []),
             ...(funcionario.tipo_contrato !== 'Estágio' ? (['ficha_epi'] as const) : []),
           ] as TipoDocumentoAssinatura[]
-        ).map((tipo) => (
-          <div key={tipo} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            <span style={{ minWidth: 220 }}>{tipoDocumentoLabel[tipo]}</span>
-            <button type="button" disabled={gerandoPdf !== null} onClick={() => gerarPdf(tipo)}>
-              {gerandoPdf === tipo ? 'Gerando...' : 'Baixar PDF'}
-            </button>
-            <button type="button" disabled={enviandoAssinatura !== null} onClick={() => enviarAssinatura(tipo)}>
-              {enviandoAssinatura === tipo ? 'Enviando...' : 'Enviar p/ assinatura (Autentique)'}
-            </button>
-          </div>
-        ))}
+        ).map((tipo) => {
+          // Ficha de EPI só faz sentido para quem está alocado em obra
+          const semObra = tipo === 'ficha_epi' && !funcionario.obra_id
+          const jaAssinado = envios.some((e) => e.tipo_documento === tipo && e.status === 'assinado')
+          return (
+            <div key={tipo} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+              <span style={{ minWidth: 220, color: semObra ? 'var(--text-muted)' : undefined }}>{tipoDocumentoLabel[tipo]}</span>
+              <button type="button" disabled={gerandoPdf !== null || semObra} onClick={() => gerarPdf(tipo)}>
+                {gerandoPdf === tipo ? 'Gerando...' : 'Baixar PDF'}
+              </button>
+              <button
+                type="button"
+                disabled={enviandoAssinatura !== null || semObra || jaAssinado}
+                onClick={() => enviarAssinatura(tipo)}
+              >
+                {enviandoAssinatura === tipo ? 'Enviando...' : 'Enviar p/ assinatura (Autentique)'}
+              </button>
+              {jaAssinado && <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>✓ Já assinado</span>}
+              {semObra && <span style={{ color: 'var(--text-muted)', fontSize: 13 }}>Não se aplica (sem obra vinculada)</span>}
+            </div>
+          )
+        })}
 
         {envios.length > 0 && (
           <>
