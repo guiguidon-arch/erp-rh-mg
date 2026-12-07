@@ -52,9 +52,14 @@ export async function consultarDocumento(documentId: string, incluirArquivo: boo
     }
   }
 
-  if (dados.errors?.length) throw new Error(dados.errors.map((e) => e.message).join('; '))
+  const naoEncontrado =
+    'não existe mais na Autentique (provavelmente foi excluído lá). Use "Excluir envio" para tirá-lo do histórico.'
+  if (dados.errors?.length) {
+    const mensagem = dados.errors.map((e) => e.message).join('; ')
+    throw new Error(/not_found|not found/i.test(mensagem) ? naoEncontrado : mensagem)
+  }
   const documento = dados.data?.document
-  if (!documento) throw new Error('Documento não encontrado na Autentique (pode ter sido excluído).')
+  if (!documento) throw new Error(naoEncontrado)
 
   // A conta dona do token (a M&G) aparece na lista de todo documento como
   // criadora, com action = null, e nunca "assina" nesse papel. Só contam

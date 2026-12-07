@@ -27,7 +27,7 @@ export default function PrestadorDetalhes() {
   const [error, setError] = useState<string | null>(null)
   const [gerandoPdf, setGerandoPdf] = useState<string | null>(null)
   const [enviandoAssinatura, setEnviandoAssinatura] = useState<string | null>(null)
-  const [verificandoStatus, setVerificandoStatus] = useState<string | null>(null)
+  const [conferindo, setConferindo] = useState(false)
   // Aviso da seção de assinaturas (não usa setError, que trocaria a página toda pela mensagem)
   const [avisoAssinatura, setAvisoAssinatura] = useState<string | null>(null)
 
@@ -171,28 +171,21 @@ export default function PrestadorDetalhes() {
     verificacaoAutomaticaFeita.current = id ?? null
     const pendentes = envios.filter((e) => e.status === 'enviado' || (e.status === 'assinado' && !e.storage_path_assinado))
     if (pendentes.length === 0) return
-    sincronizar(
-      pendentes.map((e) => e.id),
-      null
-    )
+    sincronizar(pendentes.map((e) => e.id))
   }, [prestador, envios, id])
 
-  // Confere no servidor (que também arquiva o PDF assinado e manda ao SharePoint).
-  // envioClicado = null quando é a verificação automática.
-  async function sincronizar(envioIds: string[], envioClicado: string | null) {
-    setVerificandoStatus(envioClicado ?? 'auto')
-    if (envioClicado) setAvisoAssinatura(null)
-
+  // Confere no servidor (que também arquiva o PDF assinado e manda ao SharePoint)
+  async function sincronizar(envioIds: string[]) {
+    setConferindo(true)
     try {
       const resultados = await sincronizarAssinaturas(envioIds)
       const erros = resultados.filter((r) => r.erro).map((r) => `${r.documento}: ${r.erro}`)
-      if (erros.length > 0) setAvisoAssinatura(erros.join(' | '))
-      else if (envioClicado && resultados.length === 0) setAvisoAssinatura('Este documento já está atualizado.')
+      setAvisoAssinatura(erros.length > 0 ? erros.join(' | ') : null)
       carregar(false)
     } catch (e) {
-      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao verificar status.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao conferir assinaturas.')
     } finally {
-      setVerificandoStatus(null)
+      setConferindo(false)
     }
   }
 
@@ -388,7 +381,7 @@ export default function PrestadorDetalhes() {
       {envios.length > 0 && (
         <section style={{ marginTop: 24, marginBottom: 24 }}>
           <h2>Histórico de assinaturas</h2>
-          {verificandoStatus === 'auto' && (
+          {conferindo && (
             <p style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>Conferindo assinaturas na Autentique...</p>
           )}
           {avisoAssinatura && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoAssinatura}</p>}
@@ -408,16 +401,13 @@ export default function PrestadorDetalhes() {
                   </td>
                   <td>{formatarData(envio.created_at)}</td>
                   <td style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" disabled={verificandoStatus !== null} onClick={() => sincronizar([envio.id], envio.id)}>
-                      {verificandoStatus === envio.id ? 'Verificando...' : 'Verificar status'}
-                    </button>
-                    {(envio.storage_path_assinado || envio.link_documento) && (
+                    {envio.status === 'assinado' && (
                       <button type="button" onClick={() => baixarAssinado(envio)}>
                         Baixar assinado
                       </button>
                     )}
                     {!envio.storage_path_assinado && (
-                      <button type="button" disabled={verificandoStatus !== null} onClick={() => excluirEnvio(envio)}>
+                      <button type="button" disabled={conferindo} onClick={() => excluirEnvio(envio)}>
                         Excluir envio
                       </button>
                     )}

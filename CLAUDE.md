@@ -292,7 +292,12 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   status" (usuário logado). Arquivamento é idempotente (update condicional em
   `storage_path_assinado is null`). Lógica compartilhada em `api/_autentique.ts`
   e `api/_sharepoint.ts`. Variáveis novas na Vercel: `SUPABASE_SERVICE_ROLE_KEY`
-  e `CRON_SECRET`.
+  e `CRON_SECRET`. Testado em produção com os documentos da Thiara (OK).
+  Pastas no SharePoint: `Funcionários/<Obra>/<Nome>` (sem obra vinculada,
+  ex.: escritório/ADM → `Funcionários/<Nome>`) e `Prestadores/<Razão social>`;
+  a obra usada é a atual do funcionário no momento do arquivamento.
+  Botão "Excluir envio" no histórico de assinaturas (só para envios ainda sem
+  PDF assinado arquivado; não apaga nada na Autentique).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
