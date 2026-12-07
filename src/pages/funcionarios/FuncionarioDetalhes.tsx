@@ -34,6 +34,7 @@ import {
   Users,
 } from 'lucide-react'
 import { CampoArquivo } from '../../components/CampoArquivo'
+import { classeStatus, iniciais as calcularIniciais, obraEhEscritorio, statusLabel } from '../../lib/funcionarioUi'
 import { FichaRegistro } from '../../pdf/FichaRegistro'
 import { ContratoExperiencia } from '../../pdf/ContratoExperiencia'
 import { ContratoPrestacaoServicosPF } from '../../pdf/ContratoPrestacaoServicosPF'
@@ -46,7 +47,6 @@ import type {
   EpiFuncionario,
   FuncionarioComObra,
   HistoricoFuncionario,
-  StatusFuncionario,
   TipoDocumentoAssinatura,
 } from '../../lib/types'
 import { tipoChavePixLabel } from '../../lib/types'
@@ -62,32 +62,6 @@ const statusAssinaturaLabel: Record<EnvioAssinatura['status'], string> = {
   enviado: 'Aguardando assinatura',
   assinado: 'Assinado',
   rejeitado: 'Rejeitado',
-}
-
-const statusLabel: Record<StatusFuncionario, string> = {
-  ativo: 'Ativo',
-  afastado: 'Afastado',
-  ferias: 'Férias',
-  desligado: 'Desligado',
-}
-
-// Cor do selo de status no cabeçalho
-const classeStatus: Record<StatusFuncionario, string> = {
-  ativo: 'ok',
-  afastado: 'aviso',
-  ferias: 'info',
-  desligado: 'perigo',
-}
-
-// A "obra" Escritório agrupa o pessoal administrativo — conta como sem obra
-// (sem Ficha de EPI; no SharePoint vai direto para Funcionários/<Nome>)
-function obraEhEscritorio(nome: string | null | undefined): boolean {
-  return (nome ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .trim()
-    .toLowerCase()
-    .startsWith('escritorio')
 }
 
 type Aba ='dados' | 'documentos' | 'dependentes' | 'epis' | 'historico'
@@ -489,14 +463,7 @@ export default function FuncionarioDetalhes() {
   if (error) return <p className="error-text">Erro: {error}</p>
   if (!funcionario) return <p>Funcionário não encontrado.</p>
 
-  const iniciais = funcionario.nome
-    .split(/\s+/)
-    .filter((p) => p.length > 2)
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()
+  const iniciais = calcularIniciais(funcionario.nome)
   const assinaturasPendentes = envios.filter((e) => e.status === 'enviado').length
 
   const abas: Array<{ chave: Aba; rotulo: string; contagem?: number }> = [

@@ -1,5 +1,6 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import Login from './pages/Login'
+import Inicio from './pages/Inicio'
 import ProtectedRoute from './routes/ProtectedRoute'
 import Layout from './components/Layout'
 import FuncionariosList from './pages/funcionarios/FuncionariosList'
@@ -22,7 +23,7 @@ function App() {
           <ProtectedRoute>
             <Layout>
               <Routes>
-                <Route path="/" element={<Navigate to="/funcionarios" replace />} />
+                <Route path="/" element={<Inicio />} />
                 <Route path="/funcionarios" element={<FuncionariosList />} />
                 <Route path="/funcionarios/novo" element={<FuncionarioForm />} />
                 <Route path="/funcionarios/:id" element={<FuncionarioDetalhes />} />

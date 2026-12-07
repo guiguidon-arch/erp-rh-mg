@@ -40,6 +40,9 @@ export default function Layout({ children }: { children: ReactNode }) {
             <strong style={{ fontSize: 15, letterSpacing: 0.2 }}>ERP RH</strong>
           </Link>
           <div style={{ display: 'flex', gap: 20 }}>
+            <NavLink to="/" end style={linkStyle}>
+              Início
+            </NavLink>
             <NavLink to="/funcionarios" style={linkStyle}>
               Funcionários
             </NavLink>
