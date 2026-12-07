@@ -196,6 +196,20 @@ export default function PrestadorDetalhes() {
     }
   }
 
+  // Tira do histórico um envio que não vai mais ser assinado (duplicado,
+  // excluído na Autentique etc.). Não mexe no documento lá na Autentique.
+  async function excluirEnvio(envio: EnvioAssinatura) {
+    const ok = window.confirm(
+      `Excluir o envio de ${formatarData(envio.created_at)} do histórico?\n\n` +
+        'Isso só remove o registro do ERP. Se o documento ainda existir na Autentique, exclua-o lá também.'
+    )
+    if (!ok) return
+    const { error } = await supabase.from('envios_assinatura').delete().eq('id', envio.id)
+    if (error) setAvisoAssinatura(`Não foi possível excluir: ${error.message}`)
+    else setAvisoAssinatura(null)
+    carregar(false)
+  }
+
   async function baixarAssinado(envio: EnvioAssinatura) {
     if (envio.storage_path_assinado) {
       const { data, error } = await supabase.storage
@@ -400,6 +414,11 @@ export default function PrestadorDetalhes() {
                     {(envio.storage_path_assinado || envio.link_documento) && (
                       <button type="button" onClick={() => baixarAssinado(envio)}>
                         Baixar assinado
+                      </button>
+                    )}
+                    {!envio.storage_path_assinado && (
+                      <button type="button" disabled={verificandoStatus !== null} onClick={() => excluirEnvio(envio)}>
+                        Excluir envio
                       </button>
                     )}
                   </td>
