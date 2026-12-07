@@ -357,6 +357,12 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
     Abertura do sistema caiu de ~1,8 MB para ~460 KB.
   - **Tela branca**: `ErrorBoundary` mostra mensagem + "Recarregar"; erro de
     arquivo antigo após publicação recarrega sozinho uma vez (`vite:preloadError`).
+- [x] Diarista (decisão do usuário, 2026-12-07): começa com contrato de
+  experiência (45 + 45). Ao fim, o painel de experiência oferece duas opções:
+  "Efetivar (CLT)" ou "Passar para empreita" (muda `tipo_contrato` para
+  Empreita, jornada "Não se aplica", grava histórico, e libera o Contrato de
+  Prestação de Serviços PF). Aviso na tela sobre o risco de vínculo CLT se a
+  rotina não mudar (usuário foi alertado; pedreiros costumam preferir empreita).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

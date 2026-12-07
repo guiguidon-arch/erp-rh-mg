@@ -52,10 +52,47 @@ export function AbaContrato({ funcionario, ferias, epis, onAtualizar, onIrPara }
     else onAtualizar()
   }
 
+  // Diarista que termina a experiência e segue como empreiteiro (contrato de prestação de serviços)
+  async function passarParaEmpreita() {
+    const ok = window.confirm(
+      'Passar este diarista para EMPREITA?\n\n' +
+        'O cadastro muda para o tipo "Empreita" e passa a gerar o Contrato de Prestação de Serviços. ' +
+        'Experiência e férias deixam de ser controladas.\n\n' +
+        'Atenção: só é seguro se ele passar a trabalhar de fato como autônomo (por serviço/empreitada, sem horário ' +
+        'fixo nem subordinação ao encarregado). Se a rotina continuar a mesma, a Justiça do Trabalho pode reconhecer ' +
+        'o vínculo CLT por todo o período.'
+    )
+    if (!ok) return
+    setErro(null)
+    const { error } = await supabase
+      .from('funcionarios')
+      .update({ tipo_contrato: 'Empreita', jornada: 'Não se aplica' })
+      .eq('id', funcionario.id)
+    if (error) {
+      setErro(error.message)
+      return
+    }
+    await supabase.from('historico_funcionario').insert({
+      funcionario_id: funcionario.id,
+      tipo: 'mudanca_tipo_contrato',
+      campo: 'tipo_contrato',
+      valor_anterior: funcionario.tipo_contrato ?? '—',
+      valor_novo: 'Empreita',
+      observacao: 'Fim da experiência: passou para empreita',
+    })
+    onAtualizar()
+  }
+
   return (
     <>
       {erro && <p className="error-text">{erro}</p>}
-      {clt && <PainelExperiencia funcionario={funcionario} atualizar={atualizarFuncionario} />}
+      {clt && (
+        <PainelExperiencia
+          funcionario={funcionario}
+          atualizar={atualizarFuncionario}
+          onPassarEmpreita={funcionario.tipo_contrato === 'Diarista' ? passarParaEmpreita : undefined}
+        />
+      )}
       {clt && <PainelFerias funcionario={funcionario} ferias={ferias} onAtualizar={onAtualizar} onErro={setErro} />}
       {!clt && (
         <section className="painel">
@@ -85,12 +122,19 @@ export function AbaContrato({ funcionario, ferias, epis, onAtualizar, onIrPara }
 function PainelExperiencia({
   funcionario,
   atualizar,
+  onPassarEmpreita,
 }: {
   funcionario: FuncionarioComObra
   atualizar: (campos: Record<string, unknown>) => Promise<void>
+  /** Só para Diarista: ao fim da experiência, escolher entre efetivar (CLT) ou empreita */
+  onPassarEmpreita?: () => void
 }) {
   const sit = situacaoExperiencia(funcionario)
   const adm = funcionario.data_admissao
+  const diarista = Boolean(onPassarEmpreita)
+  // Diarista ainda sem decisão: em experiência, vencida, ou passou dos 90 dias sem efetivar
+  const podeEscolherEmpreita =
+    diarista && (sit.tipo === 'em_curso' || sit.tipo === 'vencida_sem_decisao' || (sit.tipo === 'efetivado' && sit.automatico))
 
   return (
     <section className="painel">
@@ -132,13 +176,23 @@ function PainelExperiencia({
           {sit.tipo === 'vencida_sem_decisao' && (
             <p className="nota">
               Se o colaborador continuou trabalhando depois de {formatarData(sit.fim)}, o contrato já passou a ser por prazo
-              indeterminado (a prorrogação só vale se combinada antes do fim). Confirme a efetivação abaixo.
+              indeterminado (a prorrogação só vale se combinada antes do fim).{' '}
+              {diarista ? 'Escolha abaixo o que fazer.' : 'Confirme a efetivação abaixo.'}
             </p>
           )}
           {sit.tipo === 'em_curso' && sit.podeProrrogar && (
             <p className="nota">
               Decida até {formatarData(sit.fim)}: prorrogar por mais 45 dias (o contrato já prevê a prorrogação por acordo),
-              efetivar, ou encerrar ao fim da experiência (registre em "Desligamento" abaixo).
+              efetivar{diarista ? ', passar para empreita' : ''} ou encerrar ao fim da experiência (registre em "Desligamento"
+              abaixo).
+            </p>
+          )}
+          {podeEscolherEmpreita && (
+            <p className="nota">
+              <strong>Diarista, ao fim da experiência:</strong> <em>Efetivar</em> mantém como CLT por prazo indeterminado
+              (sem risco). <em>Passar para empreita</em> troca o cadastro para Empreita e libera o Contrato de Prestação de
+              Serviços. Só é seguro se ele passar a trabalhar de fato por serviço/empreitada, sem horário fixo nem
+              subordinação; senão, pode ser reconhecido vínculo CLT.
             </p>
           )}
 
@@ -148,7 +202,7 @@ function PainelExperiencia({
                 Prorrogar por mais 45 dias
               </button>
             )}
-            {(sit.tipo === 'em_curso' || sit.tipo === 'vencida_sem_decisao') && (
+            {(sit.tipo === 'em_curso' || sit.tipo === 'vencida_sem_decisao' || podeEscolherEmpreita) && (
               <button
                 type="button"
                 className="primary"
@@ -157,7 +211,12 @@ function PainelExperiencia({
                     atualizar({ experiencia_efetivado_em: hojeISO() })
                 }}
               >
-                Efetivar
+                Efetivar{diarista ? ' (CLT)' : ''}
+              </button>
+            )}
+            {podeEscolherEmpreita && (
+              <button type="button" onClick={onPassarEmpreita}>
+                Passar para empreita
               </button>
             )}
             {(funcionario.experiencia_prorrogada || funcionario.experiencia_efetivado_em) && (

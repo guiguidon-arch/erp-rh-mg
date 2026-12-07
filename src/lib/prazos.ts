@@ -337,7 +337,10 @@ export function alertasDoFuncionario(
   } else if (exp.tipo === 'vencida_sem_decisao') {
     alertas.push({
       chave: `exp-${f.id}`,
-      titulo: 'Experiência terminou: confirmar efetivação',
+      titulo:
+        f.tipo_contrato === 'Diarista'
+          ? 'Experiência terminou: efetivar ou passar para empreita'
+          : 'Experiência terminou: confirmar efetivação',
       data: exp.fim,
       vencido: true,
       aba: 'contrato',
