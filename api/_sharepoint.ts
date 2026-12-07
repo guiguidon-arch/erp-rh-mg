@@ -214,7 +214,7 @@ export async function enviarArquivoSharePoint(
   const respostaUpload = await fetch(`https://graph.microsoft.com/v1.0/${destino.base}:/${caminhoArquivo}:/content`, {
     method: 'PUT',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': tipoConteudo },
-    body: typeof conteudo === 'string' ? Buffer.from(conteudo, 'base64') : conteudo,
+    body: new Uint8Array(typeof conteudo === 'string' ? Buffer.from(conteudo, 'base64') : conteudo),
   })
 
   const item = (await respostaUpload.json()) as { webUrl?: string; error?: { message: string } }
