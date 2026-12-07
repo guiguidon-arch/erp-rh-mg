@@ -223,6 +223,12 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
 - [x] Corrigido 404 em produção ao abrir link direto ou dar F5 em rotas como
   `/funcionarios` (a Vercel não sabia que é um app de página única):
   `vercel.json` redireciona tudo, exceto `/api/*`, para `index.html`.
+- [x] Liberação para outras pessoas do RH/escritório (decisão do usuário em
+  2026-12-07: por enquanto SÓ RH/escritório, que veem tudo; funcionários NÃO
+  devem receber login até existir o perfil "Funcionário" com RLS restrita).
+  Usuários são criados manualmente no Supabase (Authentication → Users → Add
+  user, com Auto Confirm). Nova tela `/trocar-senha` (`src/pages/TrocarSenha.tsx`,
+  link no cabeçalho) para a pessoa trocar a senha provisória.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

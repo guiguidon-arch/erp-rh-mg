@@ -53,6 +53,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         </nav>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
           <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>{user?.email}</span>
+          <NavLink to="/trocar-senha" style={(s) => ({ ...linkStyle(s), fontSize: 14, whiteSpace: 'nowrap' })}>
+            Trocar senha
+          </NavLink>
           <button type="button" onClick={() => signOut()}>
             Sair
           </button>

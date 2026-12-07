@@ -10,6 +10,7 @@ import ObraForm from './pages/obras/ObraForm'
 import PrestadoresList from './pages/prestadores/PrestadoresList'
 import PrestadorForm from './pages/prestadores/PrestadorForm'
 import PrestadorDetalhes from './pages/prestadores/PrestadorDetalhes'
+import TrocarSenha from './pages/TrocarSenha'
 
 function App() {
   return (
@@ -33,6 +34,7 @@ function App() {
                 <Route path="/prestadores/novo" element={<PrestadorForm />} />
                 <Route path="/prestadores/:id" element={<PrestadorDetalhes />} />
                 <Route path="/prestadores/:id/editar" element={<PrestadorForm />} />
+                <Route path="/trocar-senha" element={<TrocarSenha />} />
               </Routes>
             </Layout>
           </ProtectedRoute>
