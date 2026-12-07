@@ -220,6 +220,9 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   projeto agora é do formato novo `sb_publishable_...` (funciona com o
   supabase-js atual) e vai só no header `apikey`. Atenção: a URL no `.env`
   deve ser só o endereço base, sem `/rest/v1/` no final.
+- [x] Corrigido 404 em produção ao abrir link direto ou dar F5 em rotas como
+  `/funcionarios` (a Vercel não sabia que é um app de página única):
+  `vercel.json` redireciona tudo, exceto `/api/*`, para `index.html`.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
