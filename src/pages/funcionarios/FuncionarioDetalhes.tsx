@@ -14,6 +14,8 @@ import {
   type Signatario,
 } from '../../lib/autentique'
 import { EMPRESA } from '../../lib/empresa'
+import { Download, Paperclip, Trash2 } from 'lucide-react'
+import { CampoArquivo } from '../../components/CampoArquivo'
 import { FichaRegistro } from '../../pdf/FichaRegistro'
 import { ContratoExperiencia } from '../../pdf/ContratoExperiencia'
 import { ContratoPrestacaoServicosPF } from '../../pdf/ContratoPrestacaoServicosPF'
@@ -96,7 +98,7 @@ export default function FuncionarioDetalhes() {
   const [vencimentoUpload, setVencimentoUpload] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [avisoDocumento, setAvisoDocumento] = useState<string | null>(null)
-  const arquivoInputRef = useRef<HTMLInputElement>(null)
+  const [arquivoUpload, setArquivoUpload] = useState<File | null>(null)
 
   useEffect(() => {
     carregar()
@@ -334,7 +336,7 @@ export default function FuncionarioDetalhes() {
 
   async function enviarDocumento(event: FormEvent) {
     event.preventDefault()
-    const arquivo = arquivoInputRef.current?.files?.[0]
+    const arquivo = arquivoUpload
     if (!arquivo || !categoriaUpload) return
 
     setEnviando(true)
@@ -381,7 +383,7 @@ export default function FuncionarioDetalhes() {
     setEnviando(false)
     setCategoriaUpload('')
     setVencimentoUpload('')
-    if (arquivoInputRef.current) arquivoInputRef.current.value = ''
+    setArquivoUpload(null)
     carregar(false)
   }
 
@@ -536,7 +538,7 @@ export default function FuncionarioDetalhes() {
                         </button>
                       )}
                       {!envio.storage_path_assinado && (
-                        <button type="button" disabled={conferindo} onClick={() => excluirEnvio(envio)}>
+                        <button type="button" className="danger" disabled={conferindo} onClick={() => excluirEnvio(envio)}>
                           Excluir envio
                         </button>
                       )}
@@ -701,9 +703,17 @@ export default function FuncionarioDetalhes() {
                   <td>{formatarData(dep.data_nascimento)}</td>
                   <td>{dep.dependente_ir == null ? '—' : dep.dependente_ir ? 'Sim' : 'Não'}</td>
                   <td>
-                    <button type="button" className="danger" onClick={() => removerDependente(dep.id)}>
-                      Remover
-                    </button>
+                    <div className="acoes-linha">
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        title="Remover"
+                        aria-label="Remover"
+                        onClick={() => removerDependente(dep.id)}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -789,13 +799,21 @@ export default function FuncionarioDetalhes() {
                       )}
                       {vencimento === 'vencendo' && <span className="badge">Vence em breve</span>}
                     </td>
-                    <td style={{ display: 'flex', gap: 8 }}>
-                      <button type="button" onClick={() => baixarDocumento(doc)}>
-                        Baixar
-                      </button>
-                      <button type="button" className="danger" onClick={() => removerDocumento(doc)}>
-                        Remover
-                      </button>
+                    <td>
+                      <div className="acoes-linha">
+                        <button type="button" className="icon-btn" title="Baixar" aria-label="Baixar" onClick={() => baixarDocumento(doc)}>
+                          <Download size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn danger"
+                          title="Remover"
+                          aria-label="Remover"
+                          onClick={() => removerDocumento(doc)}
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -804,11 +822,9 @@ export default function FuncionarioDetalhes() {
           </table>
         )}
 
-        <form onSubmit={enviarDocumento} className="form-row" style={{ marginTop: 12, alignItems: 'flex-end' }}>
-          <div>
-            <label htmlFor="doc-arquivo">Arquivo</label>
-            <input id="doc-arquivo" type="file" ref={arquivoInputRef} required />
-          </div>
+        <form onSubmit={enviarDocumento} style={{ marginTop: 16 }}>
+          <CampoArquivo id="doc-arquivo" arquivo={arquivoUpload} onChange={setArquivoUpload} />
+          <div className="form-row" style={{ marginTop: 4, alignItems: 'flex-end' }}>
           <div>
             <label htmlFor="doc-categoria">Categoria</label>
             <select
@@ -834,9 +850,11 @@ export default function FuncionarioDetalhes() {
               onChange={(e) => setVencimentoUpload(e.target.value)}
             />
           </div>
-          <button type="submit" disabled={enviando}>
+          <button type="submit" className="primary" disabled={enviando || !arquivoUpload} style={{ flex: 'none', minWidth: 140 }}>
+            <Paperclip size={16} />
             {enviando ? 'Enviando...' : 'Anexar'}
           </button>
+          </div>
         </form>
       </section>
 
@@ -873,9 +891,17 @@ export default function FuncionarioDetalhes() {
                   <td>{formatarData(epi.data_devolucao)}</td>
                   <td>{epi.fabricante ?? '—'}</td>
                   <td>
-                    <button type="button" className="danger" onClick={() => removerEpi(epi.id)}>
-                      Remover
-                    </button>
+                    <div className="acoes-linha">
+                      <button
+                        type="button"
+                        className="icon-btn danger"
+                        title="Remover"
+                        aria-label="Remover"
+                        onClick={() => removerEpi(epi.id)}
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -6,6 +6,7 @@ import { formatarData } from '../../lib/formatters'
 import { gerarBlobPdf, gerarEAbrirPdf } from '../../lib/gerarPdf'
 import { enviarParaAssinatura, sincronizarAssinaturas } from '../../lib/autentique'
 import { EMPRESA } from '../../lib/empresa'
+import { Trash2 } from 'lucide-react'
 import { ContratoPrestacaoServicos } from '../../pdf/ContratoPrestacaoServicos'
 import type { ContratoPrestador, EnvioAssinatura, Obra, Prestador } from '../../lib/types'
 
@@ -294,8 +295,14 @@ export default function PrestadorDetalhes() {
                     >
                       {enviandoAssinatura === c.id ? 'Enviando...' : 'Enviar p/ assinatura'}
                     </button>
-                    <button type="button" className="danger" onClick={() => removerContrato(c.id)}>
-                      Remover
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      title="Remover contrato"
+                      aria-label="Remover contrato"
+                      onClick={() => removerContrato(c.id)}
+                    >
+                      <Trash2 size={17} />
                     </button>
                   </td>
                 </tr>
@@ -419,7 +426,7 @@ export default function PrestadorDetalhes() {
                       </button>
                     )}
                     {!envio.storage_path_assinado && (
-                      <button type="button" disabled={conferindo} onClick={() => excluirEnvio(envio)}>
+                      <button type="button" className="danger" disabled={conferindo} onClick={() => excluirEnvio(envio)}>
                         Excluir envio
                       </button>
                     )}
