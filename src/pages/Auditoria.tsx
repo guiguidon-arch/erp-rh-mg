@@ -37,6 +37,17 @@ const campoLabel: Record<string, string> = {
   endereco: 'endereço',
   storage_path_assinado: 'PDF assinado arquivado',
   data_devolucao: 'devolução',
+  experiencia_prorrogada: 'experiência prorrogada',
+  experiencia_efetivado_em: 'efetivado em',
+  desligamento_data: 'último dia',
+  desligamento_tipo: 'tipo de desligamento',
+  desligamento_aviso: 'aviso prévio',
+  desligamento_verbas_pagas_em: 'verbas pagas em',
+  desligamento_aso_ok: 'ASO demissional',
+  enviado_contabilidade_em: 'enviado à contabilidade',
+  desligamento_enviado_contabilidade_em: 'desligamento enviado à contabilidade',
+  pis: 'PIS',
+  cpf: 'CPF',
 }
 
 function valorCurto(v: unknown): string {
