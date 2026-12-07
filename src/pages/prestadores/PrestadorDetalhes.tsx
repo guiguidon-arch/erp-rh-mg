@@ -191,7 +191,8 @@ export default function PrestadorDetalhes() {
           try {
             await enviarParaSharePoint(
               arquivoBase64,
-              `Contrato de Prestação de Serviços - ${prestador?.razao_social ?? 'prestador'} (assinado).pdf`
+              `Contrato de Prestação de Serviços - ${prestador?.razao_social ?? 'prestador'} (assinado).pdf`,
+              ['Prestadores', prestador?.razao_social ?? 'Sem nome']
             )
           } catch (erroSp) {
             setError(

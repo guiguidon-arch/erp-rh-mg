@@ -1,6 +1,12 @@
+import { exigirUsuarioLogado } from './_auth.js'
+
 interface RequestBody {
-  nomeArquivo: string
-  pdfBase64: string
+  nomeArquivo?: string
+  pdfBase64?: string
+  /** Subpastas dentro da pasta principal, ex.: ["Funcionários", "João da Silva"] */
+  subpastas?: string[]
+  /** Só testa a conexão (login na Microsoft + acesso ao site), sem enviar arquivo */
+  teste?: boolean
 }
 
 async function obterToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
@@ -17,20 +23,30 @@ async function obterToken(tenantId: string, clientId: string, clientSecret: stri
 
   const dados = (await resposta.json()) as { access_token?: string; error_description?: string }
   if (!resposta.ok || !dados.access_token) {
-    throw new Error(dados.error_description ?? 'Falha ao autenticar na Microsoft.')
+    throw new Error(`Falha ao autenticar na Microsoft: ${dados.error_description ?? 'verifique TENANT_ID, CLIENT_ID e CLIENT_SECRET'}`)
   }
   return dados.access_token
 }
 
-function sanitizarNomeArquivo(nome: string): string {
-  return nome.replace(/["*:<>?/\\|#%]/g, '-')
+// Remove caracteres que o SharePoint não aceita em nomes de arquivo/pasta
+function sanitizarNome(nome: string): string {
+  return nome
+    .replace(/["*:<>?/\\|#%~&{}]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '')
+    .slice(0, 150)
 }
 
-export default async function handler(req: { method?: string; body: RequestBody }, res: any) {
+export default async function handler(
+  req: { method?: string; body: RequestBody; headers?: Record<string, string | string[] | undefined> },
+  res: any
+) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método não permitido.' })
     return
   }
+
+  if (!(await exigirUsuarioLogado(req, res))) return
 
   const tenantId = process.env.SHAREPOINT_TENANT_ID
   const clientId = process.env.SHAREPOINT_CLIENT_ID
@@ -40,12 +56,18 @@ export default async function handler(req: { method?: string; body: RequestBody 
 
   // Integração opcional: sem as variáveis configuradas, avisa o app para seguir sem SharePoint
   if (!tenantId || !clientId || !clientSecret || !siteUrl) {
-    res.status(200).json({ configurado: false })
+    const faltando = [
+      !tenantId && 'SHAREPOINT_TENANT_ID',
+      !clientId && 'SHAREPOINT_CLIENT_ID',
+      !clientSecret && 'SHAREPOINT_CLIENT_SECRET',
+      !siteUrl && 'SHAREPOINT_SITE_URL',
+    ].filter(Boolean)
+    res.status(200).json({ configurado: false, faltando })
     return
   }
 
-  const { nomeArquivo, pdfBase64 } = req.body ?? {}
-  if (!nomeArquivo || !pdfBase64) {
+  const { nomeArquivo, pdfBase64, subpastas, teste } = req.body ?? {}
+  if (!teste && (!nomeArquivo || !pdfBase64)) {
     res.status(400).json({ error: 'nomeArquivo e pdfBase64 são obrigatórios.' })
     return
   }
@@ -54,21 +76,32 @@ export default async function handler(req: { method?: string; body: RequestBody 
     const token = await obterToken(tenantId, clientId, clientSecret)
 
     const url = new URL(siteUrl)
-    const respostaSite = await fetch(`https://graph.microsoft.com/v1.0/sites/${url.hostname}:${url.pathname}`, {
+    const caminhoSite = url.pathname.replace(/\/+$/, '')
+    const respostaSite = await fetch(`https://graph.microsoft.com/v1.0/sites/${url.hostname}:${caminhoSite}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
-    const site = (await respostaSite.json()) as { id?: string; error?: { message: string } }
+    const site = (await respostaSite.json()) as { id?: string; displayName?: string; error?: { message: string } }
     if (!respostaSite.ok || !site.id) {
-      throw new Error(`Site do SharePoint não encontrado (${siteUrl}): ${site.error?.message ?? 'verifique SHAREPOINT_SITE_URL'}`)
+      throw new Error(
+        `Site do SharePoint não encontrado ou sem permissão (${siteUrl}): ${site.error?.message ?? 'verifique SHAREPOINT_SITE_URL e a permissão do aplicativo'}`
+      )
     }
 
-    const caminhoArquivo = `${pasta}/${sanitizarNomeArquivo(nomeArquivo)}`
+    if (teste) {
+      res.status(200).json({ configurado: true, teste: 'ok', site: site.displayName ?? null, pasta })
+      return
+    }
+
+    const partes = [pasta, ...(subpastas ?? []), nomeArquivo!].map(sanitizarNome).filter(Boolean)
+    const caminhoArquivo = partes.map(encodeURIComponent).join('/')
+
+    // O SharePoint cria automaticamente as pastas que ainda não existirem
     const respostaUpload = await fetch(
-      `https://graph.microsoft.com/v1.0/sites/${site.id}/drive/root:/${encodeURIComponent(caminhoArquivo).replace(/%2F/g, '/')}:/content`,
+      `https://graph.microsoft.com/v1.0/sites/${site.id}/drive/root:/${caminhoArquivo}:/content`,
       {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/pdf' },
-        body: Buffer.from(pdfBase64, 'base64'),
+        body: Buffer.from(pdfBase64!, 'base64'),
       }
     )
 

@@ -315,7 +315,8 @@ export default function FuncionarioDetalhes() {
           try {
             await enviarParaSharePoint(
               arquivoBase64,
-              `${tipoDocumentoLabel[envio.tipo_documento]} - ${funcionario?.nome ?? 'funcionario'} (assinado).pdf`
+              `${tipoDocumentoLabel[envio.tipo_documento]} - ${funcionario?.nome ?? 'funcionario'} (assinado).pdf`,
+              ['Funcionários', funcionario?.nome ?? 'Sem nome']
             )
           } catch (erroSp) {
             setError(

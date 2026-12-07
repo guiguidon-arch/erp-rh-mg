@@ -1,3 +1,5 @@
+import { exigirUsuarioLogado } from './_auth.js'
+
 const QUERY = `
   query GetDocument($id: UUID!) {
     document(id: $id) {
@@ -12,11 +14,20 @@ const QUERY = `
   }
 `
 
-export default async function handler(req: { method?: string; body: { documentId?: string; incluirArquivo?: boolean } }, res: any) {
+export default async function handler(
+  req: {
+    method?: string
+    body: { documentId?: string; incluirArquivo?: boolean }
+    headers?: Record<string, string | string[] | undefined>
+  },
+  res: any
+) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método não permitido.' })
     return
   }
+
+  if (!(await exigirUsuarioLogado(req, res))) return
 
   const token = process.env.AUTENTIQUE_API_TOKEN
   if (!token) {

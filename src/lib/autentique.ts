@@ -1,3 +1,23 @@
+import { supabase } from './supabase'
+
+/**
+ * Chama uma das funções do servidor (pasta api/) enviando o token da sessão,
+ * para o servidor confirmar que quem está chamando está logado no ERP.
+ */
+async function chamarApi(caminho: string, corpo: unknown): Promise<Response> {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+
+  return fetch(caminho, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(corpo),
+  })
+}
+
 function blobParaBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -38,11 +58,7 @@ export function telefoneParaWhatsapp(telefone: string | null): string | null {
 export async function enviarParaAssinatura(pdfBlob: Blob, nomeDocumento: string, signatarios: Signatario[]) {
   const pdfBase64 = await blobParaBase64(pdfBlob)
 
-  const resposta = await fetch('/api/autentique-enviar', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nomeDocumento, pdfBase64, signatarios }),
-  })
+  const resposta = await chamarApi('/api/autentique-enviar', { nomeDocumento, pdfBase64, signatarios })
 
   const dados = await resposta.json()
 
@@ -54,11 +70,7 @@ export async function enviarParaAssinatura(pdfBlob: Blob, nomeDocumento: string,
 }
 
 export async function verificarStatusAssinatura(documentId: string, incluirArquivo = false) {
-  const resposta = await fetch('/api/autentique-status', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ documentId, incluirArquivo }),
-  })
+  const resposta = await chamarApi('/api/autentique-status', { documentId, incluirArquivo })
 
   const dados = await resposta.json()
 
@@ -82,12 +94,12 @@ export async function base64ParaBlob(base64: string): Promise<Blob> {
  * Envia um PDF ao SharePoint da empresa (integração opcional).
  * Retorna false se a integração não estiver configurada no servidor.
  */
-export async function enviarParaSharePoint(pdfBase64: string, nomeArquivo: string): Promise<boolean> {
-  const resposta = await fetch('/api/sharepoint-upload', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nomeArquivo, pdfBase64 }),
-  })
+export async function enviarParaSharePoint(
+  pdfBase64: string,
+  nomeArquivo: string,
+  subpastas: string[] = []
+): Promise<boolean> {
+  const resposta = await chamarApi('/api/sharepoint-upload', { nomeArquivo, pdfBase64, subpastas })
 
   const dados = await resposta.json()
 

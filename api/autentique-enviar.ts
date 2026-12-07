@@ -1,3 +1,5 @@
+import { exigirUsuarioLogado } from './_auth.js'
+
 interface Signatario {
   name?: string
   email?: string
@@ -26,11 +28,16 @@ const MUTATION = `
   }
 `
 
-export default async function handler(req: { method?: string; body: RequestBody }, res: any) {
+export default async function handler(
+  req: { method?: string; body: RequestBody; headers?: Record<string, string | string[] | undefined> },
+  res: any
+) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Método não permitido.' })
     return
   }
+
+  if (!(await exigirUsuarioLogado(req, res))) return
 
   const token = process.env.AUTENTIQUE_API_TOKEN
   if (!token) {
