@@ -210,6 +210,16 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   Requer registro de aplicativo no Microsoft Entra (Azure) com permissão de
   aplicação Sites.ReadWrite.All + consentimento de admin — o usuário ainda
   vai fazer essa configuração.
-- [ ] Próximo: item 6 do roadmap (importador de ponto) — usuário já mandou um
-  exemplo de folha de ponto (.xlsx) em `C:\Users\guilh\Downloads\`, ainda não
-  analisado
+- [x] Projeto Supabase foi pausado automaticamente por inatividade (plano
+  gratuito pausa após ~7 dias sem uso) e o site em produção ficou fora do ar.
+  Restaurado pelo usuário em 2026-12-07 pelo painel ("Restore project"); dados
+  preservados. Para não repetir: workflow do GitHub Actions
+  `.github/workflows/supabase-keepalive.yml` consulta o banco a cada 3 dias
+  (também pode ser rodado manualmente na aba Actions). Precisa dos secrets
+  `SUPABASE_URL` e `SUPABASE_ANON_KEY` no repositório do GitHub. A chave do
+  projeto agora é do formato novo `sb_publishable_...` (funciona com o
+  supabase-js atual) e vai só no header `apikey`. Atenção: a URL no `.env`
+  deve ser só o endereço base, sem `/rest/v1/` no final.
+- [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
+  conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
+  do mês); o exemplo .xlsx citado antes não está mais em Downloads

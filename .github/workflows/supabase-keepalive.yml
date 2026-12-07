@@ -1,0 +1,45 @@
+# Mantém o projeto Supabase (plano gratuito) ativo.
+#
+# O Supabase pausa sozinho projetos gratuitos que ficam ~7 dias sem uso,
+# o que derruba o sistema em produção. Esta tarefa roda no GitHub a cada
+# 3 dias e faz uma consulta simples ao banco, para o projeto nunca ser
+# considerado inativo.
+#
+# Precisa de dois "secrets" cadastrados no repositório do GitHub
+# (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL       ex.: https://xxxxxxxx.supabase.co
+#   SUPABASE_ANON_KEY  a chave pública (anon / publishable)
+#
+# A consulta usa só a chave pública e, sem login, o RLS não devolve nenhum
+# dado — ela serve apenas para "acordar" o banco.
+
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    # Todo dia 1, 4, 7, ... de cada mês, às 09:00 UTC (06:00 em Brasília)
+    - cron: "0 9 */3 * *"
+  # Permite rodar manualmente pela aba "Actions" do GitHub
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar o banco
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secrets SUPABASE_URL e/ou SUPABASE_ANON_KEY não configurados no repositório."
+            exit 1
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL%/}/rest/v1/obras?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY")
+          echo "Resposta do Supabase: HTTP $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::O Supabase não respondeu como esperado (HTTP $status). O projeto pode estar pausado — verifique no painel."
+            exit 1
+          fi
