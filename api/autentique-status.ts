@@ -6,7 +6,10 @@ const QUERY = `
       id
       files { signed }
       signatures {
+        public_id
+        name
         email
+        action { name }
         signed { created_at }
         rejected { created_at }
       }
@@ -54,7 +57,13 @@ export default async function handler(
       data?: {
         document: {
           files?: { signed?: string }
-          signatures: Array<{ signed: unknown; rejected: unknown }>
+          signatures: Array<{
+            name: string | null
+            email: string | null
+            action: { name: string } | null
+            signed: unknown
+            rejected: unknown
+          }>
         }
       }
     }
@@ -83,7 +92,19 @@ export default async function handler(
       }
     }
 
-    res.status(200).json({ status, linkDocumento: documento.files?.signed ?? null, arquivoBase64 })
+    res.status(200).json({
+      status,
+      linkDocumento: documento.files?.signed ?? null,
+      arquivoBase64,
+      // Quem está na lista do documento e se já assinou (ajuda a entender um "aguardando")
+      assinaturas: documento.signatures.map((a) => ({
+        nome: a.name,
+        email: a.email,
+        acao: a.action?.name ?? null,
+        assinou: Boolean(a.signed),
+        rejeitou: Boolean(a.rejected),
+      })),
+    })
   } catch (erro) {
     res.status(500).json({ error: erro instanceof Error ? erro.message : 'Erro ao consultar status na Autentique.' })
   }
