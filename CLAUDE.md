@@ -270,6 +270,17 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   Ainda NÃO incluída nos PDFs (ficha de cadastro segue o modelo do usuário).
   Regra: publicar código que usa coluna nova só DEPOIS de rodar a migration
   no Supabase — senão o formulário de funcionário quebra ao salvar.
+- [x] Primeiro uso real da Autentique (colaboradora Thiara, 2026-12-07).
+  Descobertas: (1) a conta dona do token (guilherme@mgemp.com) aparece em
+  TODO documento como criadora, com `action = null` — `api/autentique-status.ts`
+  agora só considera assinaturas com ação (antes, nenhum documento chegaria a
+  "assinado"); (2) como o representante da empresa é o MESMO e-mail da conta
+  Autentique, ele NÃO recebe e-mail/WhatsApp — precisa assinar pelo painel da
+  Autentique (documentos pendentes). A resposta do status agora inclui a
+  lista `assinaturas` (quem já assinou). Status é verificado automaticamente
+  ao abrir a página do funcionário/prestador (documentos pendentes), além do
+  botão "Verificar status". Automação total (sem abrir página) exigiria
+  webhook da Autentique + `SUPABASE_SERVICE_ROLE_KEY` na Vercel — não feito.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
