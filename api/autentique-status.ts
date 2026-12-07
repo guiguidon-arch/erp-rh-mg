@@ -74,7 +74,11 @@ export default async function handler(
     }
 
     const documento = dados.data!.document
-    const assinaturas = documento.signatures
+    // A conta dona do token (a M&G) aparece na lista de todo documento como
+    // criadora, com action = null, e nunca "assina" nesse papel. Só contam
+    // as entradas que têm uma ação (SIGN etc.).
+    const comAcao = documento.signatures.filter((a) => a.action)
+    const assinaturas = comAcao.length > 0 ? comAcao : documento.signatures
 
     let status: 'enviado' | 'assinado' | 'rejeitado' = 'enviado'
     if (assinaturas.some((a) => a.rejected)) {
