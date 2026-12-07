@@ -83,6 +83,10 @@ async function resolverPasta(enderecoOriginal: string, token: string): Promise<D
     error?: { message: string }
   }
   if (!resposta.ok || !item.id || !item.parentReference?.driveId) {
+    // Pode ser a raiz de uma biblioteca de documentos: procura entre as
+    // bibliotecas do site uma cujo endereço seja exatamente este
+    const biblioteca = await resolverBiblioteca(endereco, token)
+    if (biblioteca) return biblioteca
     throw new Error(
       `Pasta do SharePoint não encontrada ou sem permissão (${endereco}): ${item.error?.message ?? 'verifique SHAREPOINT_PASTA_URL e a permissão do aplicativo'}`
     )
@@ -94,6 +98,35 @@ async function resolverPasta(enderecoOriginal: string, token: string): Promise<D
     base: `drives/${item.parentReference.driveId}/items/${item.id}`,
     descricao: `pasta "${item.name}"`,
     webUrl: item.webUrl ?? null,
+  }
+}
+
+/**
+ * Para endereços de biblioteca (ex.: .../sites/Site/05%20Recursos%20Humanos):
+ * acha o site pelo trecho "/sites/<nome>" e compara com as bibliotecas dele.
+ */
+async function resolverBiblioteca(endereco: string, token: string): Promise<Destino | null> {
+  try {
+    const url = new URL(endereco)
+    const site = url.pathname.match(/^\/(sites|teams)\/[^/]+/i)?.[0] ?? ''
+    const respostaSite = await fetch(`https://graph.microsoft.com/v1.0/sites/${url.hostname}:${site || '/'}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const dadosSite = (await respostaSite.json()) as { id?: string }
+    if (!respostaSite.ok || !dadosSite.id) return null
+
+    const respostaDrives = await fetch(`https://graph.microsoft.com/v1.0/sites/${dadosSite.id}/drives?$select=id,name,webUrl`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const dadosDrives = (await respostaDrives.json()) as { value?: Array<{ id: string; name: string; webUrl: string }> }
+    const normalizar = (u: string) => decodeURIComponent(u).replace(/\/+$/, '').toLowerCase()
+    const alvo = normalizar(endereco)
+    const drive = dadosDrives.value?.find((d) => normalizar(d.webUrl) === alvo)
+    if (!drive) return null
+
+    return { base: `drives/${drive.id}/root`, descricao: `biblioteca "${drive.name}"`, webUrl: drive.webUrl }
+  } catch {
+    return null
   }
 }
 
