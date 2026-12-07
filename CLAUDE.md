@@ -295,7 +295,16 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   e `CRON_SECRET`. Testado em produção com os documentos da Thiara (OK).
   Pastas no SharePoint: `Funcionários/<Obra>/<Nome>` (sem obra vinculada,
   ex.: escritório/ADM → `Funcionários/<Nome>`) e `Prestadores/<Razão social>`;
-  a obra usada é a atual do funcionário no momento do arquivamento.
+  a obra usada é a atual do funcionário no momento do arquivamento. Uma
+  obra cujo nome começa com "Escritório" (pessoal ADM) conta como SEM obra:
+  pasta direta `Funcionários/<Nome>` e Ficha de EPI travada.
+- [x] Visual (2026-12-07): botões em 3 níveis (padrão/`.primary`/`.danger`,
+  mais `.icon-btn` para ações em listas), ícones `lucide-react`, campo de
+  arquivo `CampoArquivo` (arrastar ou escolher), selos coloridos
+  (`.badge.ok/aviso/perigo/info/marca`). Ficha do funcionário com cabeçalho
+  (iniciais, função, obra, contatos) e abas guardadas na URL (`?aba=`).
+  Próximas ideias de visual: lista de funcionários com busca/filtros, tela
+  inicial com resumo, ficha do prestador no mesmo padrão, formulários.
   Documentos anexados manualmente (RG, CPF, comprovantes...) também vão
   para a pasta do colaborador no SharePoint, como "<Categoria> - <arquivo>":
   o app chama `api/sharepoint-documento.ts` logo após anexar (o servidor
