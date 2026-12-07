@@ -37,6 +37,62 @@ function sanitizarNome(nome: string): string {
     .slice(0, 150)
 }
 
+interface Destino {
+  /** Caminho no Graph até a pasta onde os arquivos serão gravados */
+  base: string
+  descricao: string
+  webUrl: string | null
+}
+
+/**
+ * Descobre a pasta a partir do endereço copiado do navegador. O Graph aceita
+ * qualquer link de arquivo/pasta do SharePoint no formato "u!" + base64url.
+ */
+async function resolverPasta(endereco: string, token: string): Promise<Destino> {
+  const codificado = 'u!' + Buffer.from(endereco.trim()).toString('base64url')
+  const resposta = await fetch(
+    `https://graph.microsoft.com/v1.0/shares/${codificado}/driveItem?$select=id,name,webUrl,folder,parentReference`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  )
+  const item = (await resposta.json()) as {
+    id?: string
+    name?: string
+    webUrl?: string
+    folder?: unknown
+    parentReference?: { driveId?: string }
+    error?: { message: string }
+  }
+  if (!resposta.ok || !item.id || !item.parentReference?.driveId) {
+    throw new Error(
+      `Pasta do SharePoint não encontrada ou sem permissão (${endereco}): ${item.error?.message ?? 'verifique SHAREPOINT_PASTA_URL e a permissão do aplicativo'}`
+    )
+  }
+  if (!item.folder) {
+    throw new Error(`O endereço em SHAREPOINT_PASTA_URL aponta para um arquivo ("${item.name}"), não para uma pasta.`)
+  }
+  return {
+    base: `drives/${item.parentReference.driveId}/items/${item.id}`,
+    descricao: `pasta "${item.name}"`,
+    webUrl: item.webUrl ?? null,
+  }
+}
+
+/** Forma antiga: endereço de um site → biblioteca "Documentos" do site */
+async function resolverSite(siteUrl: string, token: string): Promise<Destino> {
+  const url = new URL(siteUrl)
+  const caminhoSite = url.pathname.replace(/\/+$/, '')
+  const resposta = await fetch(`https://graph.microsoft.com/v1.0/sites/${url.hostname}:${caminhoSite}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const site = (await resposta.json()) as { id?: string; displayName?: string; webUrl?: string; error?: { message: string } }
+  if (!resposta.ok || !site.id) {
+    throw new Error(
+      `Site do SharePoint não encontrado ou sem permissão (${siteUrl}): ${site.error?.message ?? 'verifique SHAREPOINT_SITE_URL e a permissão do aplicativo'}`
+    )
+  }
+  return { base: `sites/${site.id}/drive/root`, descricao: `site "${site.displayName}"`, webUrl: site.webUrl ?? null }
+}
+
 export default async function handler(
   req: { method?: string; body: RequestBody; headers?: Record<string, string | string[] | undefined> },
   res: any
@@ -51,16 +107,22 @@ export default async function handler(
   const tenantId = process.env.SHAREPOINT_TENANT_ID
   const clientId = process.env.SHAREPOINT_CLIENT_ID
   const clientSecret = process.env.SHAREPOINT_CLIENT_SECRET
+  // Duas formas de dizer onde salvar:
+  //  - SHAREPOINT_PASTA_URL: endereço de uma pasta, copiado da barra do navegador
+  //    (preferido — os arquivos vão direto para dentro dela)
+  //  - SHAREPOINT_SITE_URL: endereço de um site; os arquivos vão para a
+  //    biblioteca "Documentos" do site, dentro da pasta SHAREPOINT_PASTA
+  const pastaUrl = process.env.SHAREPOINT_PASTA_URL
   const siteUrl = process.env.SHAREPOINT_SITE_URL
-  const pasta = process.env.SHAREPOINT_PASTA || 'ERP RH'
+  const pasta = process.env.SHAREPOINT_PASTA || (pastaUrl ? '' : 'ERP RH')
 
   // Integração opcional: sem as variáveis configuradas, avisa o app para seguir sem SharePoint
-  if (!tenantId || !clientId || !clientSecret || !siteUrl) {
+  if (!tenantId || !clientId || !clientSecret || (!pastaUrl && !siteUrl)) {
     const faltando = [
       !tenantId && 'SHAREPOINT_TENANT_ID',
       !clientId && 'SHAREPOINT_CLIENT_ID',
       !clientSecret && 'SHAREPOINT_CLIENT_SECRET',
-      !siteUrl && 'SHAREPOINT_SITE_URL',
+      !pastaUrl && !siteUrl && 'SHAREPOINT_PASTA_URL',
     ].filter(Boolean)
     res.status(200).json({ configurado: false, faltando })
     return
@@ -74,21 +136,16 @@ export default async function handler(
 
   try {
     const token = await obterToken(tenantId, clientId, clientSecret)
-
-    const url = new URL(siteUrl)
-    const caminhoSite = url.pathname.replace(/\/+$/, '')
-    const respostaSite = await fetch(`https://graph.microsoft.com/v1.0/sites/${url.hostname}:${caminhoSite}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    const site = (await respostaSite.json()) as { id?: string; displayName?: string; error?: { message: string } }
-    if (!respostaSite.ok || !site.id) {
-      throw new Error(
-        `Site do SharePoint não encontrado ou sem permissão (${siteUrl}): ${site.error?.message ?? 'verifique SHAREPOINT_SITE_URL e a permissão do aplicativo'}`
-      )
-    }
+    const destino = pastaUrl ? await resolverPasta(pastaUrl, token) : await resolverSite(siteUrl!, token)
 
     if (teste) {
-      res.status(200).json({ configurado: true, teste: 'ok', site: site.displayName ?? null, pasta })
+      res.status(200).json({
+        configurado: true,
+        teste: 'ok',
+        destino: destino.descricao,
+        webUrl: destino.webUrl,
+        subpasta: pasta || null,
+      })
       return
     }
 
@@ -97,7 +154,7 @@ export default async function handler(
 
     // O SharePoint cria automaticamente as pastas que ainda não existirem
     const respostaUpload = await fetch(
-      `https://graph.microsoft.com/v1.0/sites/${site.id}/drive/root:/${caminhoArquivo}:/content`,
+      `https://graph.microsoft.com/v1.0/${destino.base}:/${caminhoArquivo}:/content`,
       {
         method: 'PUT',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/pdf' },

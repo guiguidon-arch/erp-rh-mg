@@ -241,7 +241,12 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   o SharePoint cria as pastas sozinho). `POST /api/sharepoint-upload` com
   `{ "teste": true }` só testa a conexão (login Microsoft + acesso ao site),
   sem gravar arquivo. Sem as variáveis, responde `configurado: false` e
-  lista quais estão `faltando`.
+  lista quais estão `faltando`. Destino preferido: `SHAREPOINT_PASTA_URL` =
+  endereço da pasta copiado da barra do navegador (resolvido pelo Graph via
+  `/shares/u!<base64url>/driveItem`); os arquivos vão direto para dentro
+  dela. O jeito antigo (`SHAREPOINT_SITE_URL` + `SHAREPOINT_PASTA`) continua
+  aceito. Pasta escolhida pelo usuário: "05 Recursos Humanos" da gestão
+  documental da M&G. O client secret do Entra vence em 24 meses.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
