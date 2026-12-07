@@ -229,6 +229,19 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   Usuários são criados manualmente no Supabase (Authentication → Users → Add
   user, com Auto Confirm). Nova tela `/trocar-senha` (`src/pages/TrocarSenha.tsx`,
   link no cabeçalho) para a pessoa trocar a senha provisória.
+- [x] **Falha de segurança corrigida (2026-12-07)**: as funções em `api/`
+  (Autentique e SharePoint) aceitavam chamadas de qualquer pessoa na
+  internet, sem login. Agora todas passam por `exigirUsuarioLogado()`
+  (`api/_auth.ts`), que valida o token da sessão do Supabase enviado pelo
+  app no cabeçalho `Authorization` (`chamarApi()` em `src/lib/autentique.ts`).
+  Chamada sem login → HTTP 401 (verificado em produção). Toda função nova em
+  `api/` DEVE chamar `exigirUsuarioLogado` logo no início.
+- [x] SharePoint: envio agora organizado em subpastas
+  (`ERP RH/Funcionários/<nome>/` e `ERP RH/Prestadores/<razão social>/`;
+  o SharePoint cria as pastas sozinho). `POST /api/sharepoint-upload` com
+  `{ "teste": true }` só testa a conexão (login Microsoft + acesso ao site),
+  sem gravar arquivo. Sem as variáveis, responde `configurado: false` e
+  lista quais estão `faltando`.
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
