@@ -100,9 +100,10 @@ export default function FuncionarioDetalhes() {
     carregar()
   }, [id])
 
-  async function carregar() {
-    setLoading(true)
-    setError(null)
+  // mostrarCarregando=false atualiza os dados sem trocar a página por "Carregando..."
+  async function carregar(mostrarCarregando = true) {
+    if (mostrarCarregando) setLoading(true)
+    if (mostrarCarregando) setError(null)
 
     const [{ data: func, error: erroFunc }, { data: deps }, { data: docs }, { data: episData }, { data: hist }, { data: enviosData }] =
       await Promise.all([
@@ -274,7 +275,23 @@ export default function FuncionarioDetalhes() {
     }
   }
 
-  async function atualizarStatusEnvio(envio: EnvioAssinatura) {
+  // Ao abrir a página, consulta sozinho na Autentique os documentos ainda pendentes
+  // (uma vez por funcionário aberto), para ninguém precisar clicar em "Verificar status"
+  const verificacaoAutomaticaFeita = useRef<string | null>(null)
+  useEffect(() => {
+    if (!funcionario || funcionario.id !== id || verificacaoAutomaticaFeita.current === id) return
+    verificacaoAutomaticaFeita.current = id ?? null
+    const pendentes = envios.filter((e) => e.status === 'enviado' || (e.status === 'assinado' && !e.storage_path_assinado))
+    if (pendentes.length === 0) return
+    ;(async () => {
+      for (const envio of pendentes) {
+        await atualizarStatusEnvio(envio, false)
+      }
+      carregar(false)
+    })()
+  }, [funcionario, envios, id])
+
+  async function atualizarStatusEnvio(envio: EnvioAssinatura, recarregar = true) {
     setVerificandoStatus(envio.id)
     setError(null)
 
@@ -337,7 +354,7 @@ export default function FuncionarioDetalhes() {
         return
       }
 
-      carregar()
+      if (recarregar) carregar(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao verificar status.')
     } finally {

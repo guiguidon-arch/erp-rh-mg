@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatarCnpj } from '../../lib/cnpj'
@@ -43,9 +43,10 @@ export default function PrestadorDetalhes() {
     carregar()
   }, [id])
 
-  async function carregar() {
-    setLoading(true)
-    setError(null)
+  // mostrarCarregando=false atualiza os dados sem trocar a página por "Carregando..."
+  async function carregar(mostrarCarregando = true) {
+    if (mostrarCarregando) setLoading(true)
+    if (mostrarCarregando) setError(null)
 
     const [{ data: p, error: erroP }, { data: cs }, { data: os }, { data: enviosData }] = await Promise.all([
       supabase.from('prestadores').select('*').eq('id', id).single(),
@@ -161,7 +162,22 @@ export default function PrestadorDetalhes() {
     }
   }
 
-  async function atualizarStatusEnvio(envio: EnvioAssinatura) {
+  // Ao abrir a página, consulta sozinho na Autentique os contratos ainda pendentes
+  const verificacaoAutomaticaFeita = useRef<string | null>(null)
+  useEffect(() => {
+    if (!prestador || prestador.id !== id || verificacaoAutomaticaFeita.current === id) return
+    verificacaoAutomaticaFeita.current = id ?? null
+    const pendentes = envios.filter((e) => e.status === 'enviado' || (e.status === 'assinado' && !e.storage_path_assinado))
+    if (pendentes.length === 0) return
+    ;(async () => {
+      for (const envio of pendentes) {
+        await atualizarStatusEnvio(envio, false)
+      }
+      carregar(false)
+    })()
+  }, [prestador, envios, id])
+
+  async function atualizarStatusEnvio(envio: EnvioAssinatura, recarregar = true) {
     setVerificandoStatus(envio.id)
     setError(null)
 
@@ -212,7 +228,7 @@ export default function PrestadorDetalhes() {
         return
       }
 
-      carregar()
+      if (recarregar) carregar(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao verificar status.')
     } finally {
