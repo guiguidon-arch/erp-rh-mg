@@ -314,6 +314,49 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   um documento no ERP NÃO apaga a cópia do SharePoint (fica como arquivo).
   Botão "Excluir envio" no histórico de assinaturas (só para envios ainda sem
   PDF assinado arquivado; não apaga nada na Autentique).
+- [x] Pacote "especialista de RH" (2026-12-07, migration
+  `0013_prazos_desligamento_auditoria.sql`):
+  - **Experiência** (CLT/Diarista): 45 dias + prorrogação de 45 (cálculos em
+    `src/lib/prazos.ts`). Botões Prorrogar / Efetivar / Encerrar ao fim. Passou
+    dos 45 sem decisão → alerta "confirmar efetivação"; passou de 90 → efetivado
+    automático (sem alerta, para não poluir cadastros antigos).
+  - **Férias**: tabela `ferias_funcionario` (data_inicio vazia = período antigo
+    quitado sem data). Períodos aquisitivo/concessivo calculados da admissão;
+    alerta 60 dias antes do limite e quando vence (dobra, art. 137). Vários
+    vencidos viram UM alerta, com botão "Marcar N períodos como quitados" (para
+    cadastros antigos). A contabilidade continua calculando/pagando — é só aviso.
+  - **Checklist de admissão** (aba "Admissão"): calculado do que já existe
+    (assinaturas Autentique OU via em papel anexada na categoria, RG/CPF,
+    comprovante, ASO, CTPS/PIS, banco/PIX, envio à contabilidade). Selo
+    "Admissão X/Y" só para admitidos nos últimos 180 dias.
+  - **Desligamento** (aba "Contrato e férias"): tipo, aviso prévio, último dia;
+    prazo de pagamento = último dia + 10 (art. 477 §6º) com alerta no Início;
+    checklist verbas pagas / ASO demissional / EPIs devolvidos (aba EPIs ganhou
+    botão de devolução por item) / envio à contabilidade. Muda status para
+    desligado e grava histórico. "Cancelar desligamento" volta para ativo.
+  - **E-mail para a contabilidade** (`api/contabilidade-enviar.ts`): prévia
+    (destinatários, corpo, anexos) e envio via Microsoft Graph `sendMail` com o
+    mesmo app do Entra. Anexa os documentos do ERP até ~2,8 MB (limite do
+    Graph); o resto fica citado como "está no SharePoint". Requer permissão de
+    aplicativo **Mail.Send** + consentimento de admin e as variáveis
+    `EMAIL_REMETENTE`, `EMAIL_CONTABILIDADE` (vírgulas) e opcional `EMAIL_COPIA`.
+    Grava `enviado_contabilidade_em` / `desligamento_enviado_contabilidade_em`.
+  - **Auditoria** (tabela `auditoria`, tela `/auditoria`): triggers gravam
+    inclusões/alterações (só campos que mudaram)/exclusões das tabelas
+    sensíveis; o app grava aberturas de ficha, downloads e PDFs gerados
+    (`src/lib/auditoria.ts`). Sem update/delete para ninguém do app. Ações do
+    servidor aparecem como "Sistema".
+  - **Backup semanal** (`api/backup.ts`, cron domingo 09:00 UTC): exporta
+    todas as tabelas em JSON para `Backups/` no SharePoint. Botão "Fazer backup
+    agora" na tela de Auditoria. Arquivos (PDFs/fotos) não entram.
+  - **Validações** (`src/lib/validacoes.ts`): CPF/PIS (dígito verificador),
+    CPF do cônjuge e dependente, e-mail, campos obrigatórios por tipo de
+    contrato, idade mínima; CPF duplicado mostra link para o cadastro existente.
+  - **Desempenho**: telas carregadas sob demanda (`React.lazy`) e gerador de
+    PDF só baixado ao gerar (`src/pdf/modelos.ts` + `gerarBlobPdf((m) => ...)`).
+    Abertura do sistema caiu de ~1,8 MB para ~460 KB.
+  - **Tela branca**: `ErrorBoundary` mostra mensagem + "Recarregar"; erro de
+    arquivo antigo após publicação recarrega sozinho uma vez (`vite:preloadError`).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

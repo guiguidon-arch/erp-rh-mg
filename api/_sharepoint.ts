@@ -171,6 +171,18 @@ export function lerConfigSharePoint(): { config: ConfigSharePoint | null; faltan
   return { config: { tenantId: tenantId!, clientId: clientId!, clientSecret: clientSecret!, pastaUrl, siteUrl, pasta }, faltando }
 }
 
+/**
+ * Token da Microsoft com o mesmo aplicativo do Entra (usado também para enviar
+ * e-mail pelo Graph, que precisa da permissão Mail.Send).
+ */
+export async function tokenMicrosoft(): Promise<string | null> {
+  const tenantId = process.env.SHAREPOINT_TENANT_ID
+  const clientId = process.env.SHAREPOINT_CLIENT_ID
+  const clientSecret = process.env.SHAREPOINT_CLIENT_SECRET
+  if (!tenantId || !clientId || !clientSecret) return null
+  return obterToken(tenantId, clientId, clientSecret)
+}
+
 async function conectar(config: ConfigSharePoint) {
   const token = await obterToken(config.tenantId, config.clientId, config.clientSecret)
   const destino = config.pastaUrl ? await resolverPasta(config.pastaUrl, token) : await resolverSite(config.siteUrl!, token)

@@ -1,8 +1,7 @@
 {
   "crons": [
-    { "path": "/api/autentique-sincronizar", "schedule": "0 11 * * *" }
+    { "path": "/api/autentique-sincronizar", "schedule": "0 11 * * *" },
+    { "path": "/api/backup", "schedule": "0 9 * * 0" }
   ],
-  "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
-  ]
+  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

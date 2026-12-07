@@ -4,7 +4,7 @@ import { supabase } from './supabase'
  * Chama uma das funções do servidor (pasta api/) enviando o token da sessão,
  * para o servidor confirmar que quem está chamando está logado no ERP.
  */
-async function chamarApi(caminho: string, corpo: unknown): Promise<Response> {
+export async function chamarApi(caminho: string, corpo: unknown): Promise<Response> {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
 

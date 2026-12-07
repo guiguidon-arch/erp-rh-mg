@@ -4,7 +4,14 @@ import { AlertTriangle, Building2, CalendarClock, FileSignature, Plus, UserPlus,
 import { supabase } from '../lib/supabase'
 import { formatarData } from '../lib/formatters'
 import { categoriaLabel } from '../lib/documentos'
-import type { CategoriaDocumento, StatusFuncionario, TipoDocumentoAssinatura } from '../lib/types'
+import { alertasDoFuncionario, checklistAdmissao } from '../lib/prazos'
+import type {
+  CategoriaDocumento,
+  FeriasFuncionario,
+  Funcionario,
+  StatusFuncionario,
+  TipoDocumentoAssinatura,
+} from '../lib/types'
 
 const DIAS_AVISO = 30
 
@@ -15,12 +22,7 @@ const tipoDocumentoLabel: Record<TipoDocumentoAssinatura, string> = {
   ficha_epi: 'Ficha de EPI',
 }
 
-interface FuncionarioResumo {
-  id: string
-  nome: string
-  status: StatusFuncionario
-  data_admissao: string | null
-  cnh_data_vencimento: string | null
+interface FuncionarioResumo extends Funcionario {
   obra: { nome: string } | null
 }
 
@@ -64,6 +66,8 @@ export default function Inicio() {
   const [funcionarios, setFuncionarios] = useState<FuncionarioResumo[]>([])
   const [alertas, setAlertas] = useState<Alerta[]>([])
   const [pendentes, setPendentes] = useState<Pendente[]>([])
+  // Progresso do checklist de admissão por funcionário: [feitos, total]
+  const [admissao, setAdmissao] = useState<Record<string, [number, number]>>({})
 
   useEffect(() => {
     carregar()
@@ -73,8 +77,8 @@ export default function Inicio() {
     const limite = somarDias(DIAS_AVISO)
     const hoje = hojeISO()
 
-    const [rFunc, rDocs, rEnvios] = await Promise.all([
-      supabase.from('funcionarios').select('id, nome, status, data_admissao, cnh_data_vencimento, obra:obras(nome)').order('nome'),
+    const [rFunc, rDocs, rEnvios, rFerias, rTodosDocs, rTodosEnvios] = await Promise.all([
+      supabase.from('funcionarios').select('*, obra:obras(nome)').order('nome'),
       supabase
         .from('documentos_funcionario')
         .select('id, categoria, data_vencimento, funcionario:funcionarios(id, nome, status)')
@@ -86,9 +90,12 @@ export default function Inicio() {
         .select('id, tipo_documento, created_at, funcionario:funcionarios(id, nome), prestador:prestadores(id, razao_social)')
         .eq('status', 'enviado')
         .order('created_at'),
+      supabase.from('ferias_funcionario').select('funcionario_id, periodo_aquisitivo_inicio, dias'),
+      supabase.from('documentos_funcionario').select('funcionario_id, categoria'),
+      supabase.from('envios_assinatura').select('funcionario_id, tipo_documento, status').not('funcionario_id', 'is', null),
     ])
 
-    const falha = rFunc.error ?? rDocs.error ?? rEnvios.error
+    const falha = rFunc.error ?? rDocs.error ?? rEnvios.error ?? rFerias.error ?? rTodosDocs.error ?? rTodosEnvios.error
     if (falha) {
       setErro(falha.message)
       setCarregando(false)
@@ -109,7 +116,7 @@ export default function Inicio() {
       if (!d.funcionario || d.funcionario.status === 'desligado') continue
       novosAlertas.push({
         chave: `doc-${d.id}`,
-        titulo: categoriaLabel[d.categoria],
+        titulo: `${categoriaLabel[d.categoria]}: ${d.data_vencimento < hoje ? 'vencido' : 'vence'}`,
         pessoa: d.funcionario.nome,
         link: `/funcionarios/${d.funcionario.id}?aba=documentos`,
         data: d.data_vencimento,
@@ -120,15 +127,54 @@ export default function Inicio() {
       if (f.status === 'desligado' || !f.cnh_data_vencimento || f.cnh_data_vencimento > limite) continue
       novosAlertas.push({
         chave: `cnh-${f.id}`,
-        titulo: 'CNH',
+        titulo: `CNH: ${f.cnh_data_vencimento < hoje ? 'vencida' : 'vence'}`,
         pessoa: f.nome,
         link: `/funcionarios/${f.id}`,
         data: f.cnh_data_vencimento,
         vencido: f.cnh_data_vencimento < hoje,
       })
     }
+
+    // Prazos de RH: experiência, férias e pagamento de rescisão
+    const feriasPorFunc = new Map<string, Pick<FeriasFuncionario, 'periodo_aquisitivo_inicio' | 'dias'>[]>()
+    for (const r of (rFerias.data ?? []) as Array<{ funcionario_id: string; periodo_aquisitivo_inicio: string; dias: number }>) {
+      feriasPorFunc.set(r.funcionario_id, [...(feriasPorFunc.get(r.funcionario_id) ?? []), r])
+    }
+    for (const f of lista) {
+      for (const a of alertasDoFuncionario(f, feriasPorFunc.get(f.id) ?? [])) {
+        novosAlertas.push({
+          chave: a.chave,
+          titulo: a.titulo,
+          pessoa: f.nome,
+          link: `/funcionarios/${f.id}?aba=${a.aba}`,
+          data: a.data,
+          vencido: a.vencido,
+        })
+      }
+    }
+
     novosAlertas.sort((a, b) => a.data.localeCompare(b.data))
     setAlertas(novosAlertas)
+
+    // Checklist de admissão (para os admitidos recentemente)
+    const docsPorFunc = new Map<string, Array<{ categoria: CategoriaDocumento }>>()
+    for (const d of (rTodosDocs.data ?? []) as Array<{ funcionario_id: string; categoria: CategoriaDocumento }>) {
+      docsPorFunc.set(d.funcionario_id, [...(docsPorFunc.get(d.funcionario_id) ?? []), d])
+    }
+    const enviosPorFunc = new Map<string, Array<{ tipo_documento: TipoDocumentoAssinatura; status: string }>>()
+    for (const e of (rTodosEnvios.data ?? []) as Array<{
+      funcionario_id: string
+      tipo_documento: TipoDocumentoAssinatura
+      status: string
+    }>) {
+      enviosPorFunc.set(e.funcionario_id, [...(enviosPorFunc.get(e.funcionario_id) ?? []), e])
+    }
+    const progresso: Record<string, [number, number]> = {}
+    for (const f of lista) {
+      const itens = checklistAdmissao(f, docsPorFunc.get(f.id) ?? [], enviosPorFunc.get(f.id) ?? [])
+      progresso[f.id] = [itens.filter((i) => i.ok).length, itens.length]
+    }
+    setAdmissao(progresso)
 
     setPendentes(
       ((rEnvios.data ?? []) as unknown as Array<{
@@ -207,7 +253,7 @@ export default function Inicio() {
           </span>
           <span className="metrica-valor">{alertas.length}</span>
           <span className="metrica-rotulo">
-            Vencimentos {vencidos > 0 ? `(${vencidos} já vencido${vencidos > 1 ? 's' : ''})` : `em ${DIAS_AVISO} dias`}
+            Prazos e vencimentos {vencidos > 0 ? `(${vencidos} atrasado${vencidos > 1 ? 's' : ''})` : 'próximos'}
           </span>
         </a>
         <a href="#pendentes" className="metrica">
@@ -222,10 +268,10 @@ export default function Inicio() {
       <div className="grade-inicio">
         <section className="painel" id="alertas">
           <h2>
-            <AlertTriangle size={18} /> Vencimentos
+            <AlertTriangle size={18} /> Prazos e vencimentos
           </h2>
           {alertas.length === 0 ? (
-            <p className="vazio">Nenhum documento vencido ou vencendo nos próximos {DIAS_AVISO} dias.</p>
+            <p className="vazio">Nenhum prazo ou documento vencendo nos próximos dias.</p>
           ) : (
             <ul className="lista-simples">
               {alertas.map((a) => (
@@ -235,9 +281,7 @@ export default function Inicio() {
                       <strong>{a.titulo}</strong>
                       <span className="sub">{a.pessoa}</span>
                     </span>
-                    <span className={`badge ${a.vencido ? 'perigo' : 'aviso'}`}>
-                      {a.vencido ? 'Venceu' : 'Vence'} {formatarData(a.data)}
-                    </span>
+                    <span className={`badge ${a.vencido ? 'perigo' : 'aviso'}`}>{formatarData(a.data)}</span>
                   </Link>
                 </li>
               ))}
@@ -299,12 +343,20 @@ export default function Inicio() {
             <ul className="lista-simples">
               {admissoesRecentes.map((f) => (
                 <li key={f.id}>
-                  <Link to={`/funcionarios/${f.id}`}>
+                  <Link to={`/funcionarios/${f.id}?aba=admissao`}>
                     <span>
                       <strong>{f.nome}</strong>
-                      <span className="sub">{f.obra?.nome ?? 'Sem obra'}</span>
+                      <span className="sub">
+                        {f.obra?.nome ?? 'Sem obra'} · {formatarData(f.data_admissao)}
+                      </span>
                     </span>
-                    <span className="sub">{formatarData(f.data_admissao)}</span>
+                    {admissao[f.id] && (
+                      <span className={`badge ${admissao[f.id][0] === admissao[f.id][1] ? 'ok' : 'aviso'}`}>
+                        {admissao[f.id][0] === admissao[f.id][1]
+                          ? 'Admissão completa'
+                          : `Admissão ${admissao[f.id][0]}/${admissao[f.id][1]}`}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

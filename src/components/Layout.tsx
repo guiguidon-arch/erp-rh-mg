@@ -19,6 +19,8 @@ export default function Layout({ children }: { children: ReactNode }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '10px 24px',
           padding: '14px 28px',
           borderRadius: 0,
           borderTop: 'none',
@@ -52,10 +54,15 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/prestadores" style={linkStyle}>
               Prestadores
             </NavLink>
+            <NavLink to="/auditoria" style={linkStyle}>
+              Auditoria
+            </NavLink>
           </div>
         </nav>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
-          <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>{user?.email}</span>
+          <span className="cabecalho-email" style={{ color: 'var(--text-muted)', fontSize: 14 }}>
+            {user?.email}
+          </span>
           <NavLink to="/trocar-senha" style={(s) => ({ ...linkStyle(s), fontSize: 14, whiteSpace: 'nowrap' })}>
             Trocar senha
           </NavLink>

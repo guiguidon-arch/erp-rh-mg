@@ -33,12 +33,13 @@ export function chamadaComChaveSecreta(req: {
  * token é válido. Sem isso, qualquer pessoa na internet poderia chamar estas
  * funções e usar as credenciais da empresa (Autentique, SharePoint).
  *
- * Responde 401 e retorna false quando não está autenticado.
+ * Responde 401 e retorna false quando não está autenticado; quando está,
+ * retorna o usuário (id e e-mail), usado para registrar na auditoria.
  */
 export async function exigirUsuarioLogado(
   req: { headers?: Record<string, string | string[] | undefined> },
   res: any
-): Promise<boolean> {
+): Promise<false | { id: string; email: string | null }> {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
   const supabaseKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
 
@@ -64,7 +65,8 @@ export async function exigirUsuarioLogado(
       res.status(401).json({ error: 'Sua sessão expirou. Faça login novamente.' })
       return false
     }
-    return true
+    const usuario = (await resposta.json().catch(() => ({}))) as { id?: string; email?: string }
+    return { id: usuario.id ?? '', email: usuario.email ?? null }
   } catch {
     res.status(502).json({ error: 'Não foi possível confirmar o login com o Supabase.' })
     return false

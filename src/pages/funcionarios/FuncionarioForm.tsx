@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { cpfValido, formatarCpf } from '../../lib/cpf'
+import { formatarCpf } from '../../lib/cpf'
+import { validarFuncionario } from '../../lib/validacoes'
 import type {
   EstadoCivil,
   Funcionario,
@@ -92,6 +93,7 @@ export default function FuncionarioForm() {
   const [loading, setLoading] = useState(editando)
   const [salvando, setSalvando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [cpfDuplicado, setCpfDuplicado] = useState<{ id: string; nome: string } | null>(null)
 
   useEffect(() => {
     supabase
@@ -111,7 +113,7 @@ export default function FuncionarioForm() {
       .single()
       .then(({ data, error }) => {
         if (error) {
-          setError(error.message)
+          setError(error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.message)
         } else if (data) {
           setOriginal(data)
           setForm({
@@ -237,18 +239,28 @@ export default function FuncionarioForm() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setError(null)
+    setCpfDuplicado(null)
 
-    if (!cpfValido(form.cpf)) {
-      setError('CPF inválido. Confira os números digitados.')
-      return
-    }
-
+    const problemas = validarFuncionario({ ...form, conjuge_cpf: casado ? form.conjuge_cpf : '' })
     if (pixPorAgenciaConta && (!form.agencia.trim() || !form.conta.trim())) {
-      setError('PIX por "Agência e conta": preencha a agência e a conta nos dados bancários.')
+      problemas.push('PIX por "Agência e conta": preencha a agência e a conta nos dados bancários.')
+    }
+    if (problemas.length > 0) {
+      setError(problemas.length === 1 ? problemas[0] : `Corrija antes de salvar:\n• ${problemas.join('\n• ')}`)
       return
     }
 
     setSalvando(true)
+
+    // CPF já cadastrado? Avisa com o nome e o link, em vez do erro técnico do banco
+    const cpfLimpo = form.cpf.replace(/\D/g, '')
+    const { data: mesmoCpf } = await supabase.from('funcionarios').select('id, nome').eq('cpf', cpfLimpo).neq('id', id ?? '00000000-0000-0000-0000-000000000000').maybeSingle()
+    if (mesmoCpf) {
+      setSalvando(false)
+      setCpfDuplicado(mesmoCpf)
+      setError(`Já existe um funcionário com este CPF (${formatarCpf(cpfLimpo)}).`)
+      return
+    }
 
     const payload = {
       nome: form.nome,
@@ -308,7 +320,7 @@ export default function FuncionarioForm() {
       const { error } = await supabase.from('funcionarios').update(payload).eq('id', id)
       if (error) {
         setSalvando(false)
-        setError(error.message)
+        setError(error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.message)
         return
       }
       const erroHistorico = await registrarHistorico(id!)
@@ -322,7 +334,7 @@ export default function FuncionarioForm() {
       const { data, error } = await supabase.from('funcionarios').insert(payload).select('id').single()
       setSalvando(false)
       if (error) {
-        setError(error.message)
+        setError(error.code === '23505' ? 'Já existe um funcionário com este CPF.' : error.message)
         return
       }
       navigate(`/funcionarios/${data.id}`)
@@ -795,7 +807,17 @@ export default function FuncionarioForm() {
           <option value="desligado">Desligado</option>
         </select>
 
-        {error && <p className="error-text">{error}</p>}
+        {error && (
+          <div className="error-text" role="alert" style={{ whiteSpace: 'pre-line' }}>
+            {error}
+            {cpfDuplicado && (
+              <>
+                {' '}
+                <Link to={`/funcionarios/${cpfDuplicado.id}`}>Abrir o cadastro de {cpfDuplicado.nome}</Link>
+              </>
+            )}
+          </div>
+        )}
 
         <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
           <button type="submit" className="primary" disabled={salvando}>

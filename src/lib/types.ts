@@ -79,8 +79,48 @@ export interface Funcionario {
   conjuge_trabalha: boolean | null
   conjuge_dependente_ir: boolean | null
 
+  experiencia_prorrogada: boolean
+  experiencia_efetivado_em: string | null
+
+  desligamento_data: string | null
+  desligamento_tipo: TipoDesligamento | null
+  desligamento_aviso: AvisoPrevio | null
+  desligamento_verbas_pagas_em: string | null
+  desligamento_aso_ok: boolean
+  desligamento_observacao: string | null
+
+  enviado_contabilidade_em: string | null
+  desligamento_enviado_contabilidade_em: string | null
+
   created_at: string
   updated_at: string
+}
+
+export type TipoDesligamento = 'pedido' | 'sem_justa_causa' | 'justa_causa' | 'termino_experiencia' | 'acordo'
+export type AvisoPrevio = 'trabalhado' | 'indenizado' | 'dispensado'
+
+export const tipoDesligamentoLabel: Record<TipoDesligamento, string> = {
+  pedido: 'Pedido de demissão',
+  sem_justa_causa: 'Dispensa sem justa causa',
+  justa_causa: 'Dispensa por justa causa',
+  termino_experiencia: 'Término do contrato de experiência',
+  acordo: 'Acordo entre as partes (art. 484-A)',
+}
+
+export const avisoPrevioLabel: Record<AvisoPrevio, string> = {
+  trabalhado: 'Trabalhado',
+  indenizado: 'Indenizado',
+  dispensado: 'Dispensado / não se aplica',
+}
+
+export interface FeriasFuncionario {
+  id: string
+  funcionario_id: string
+  periodo_aquisitivo_inicio: string
+  data_inicio: string | null
+  dias: number
+  observacao: string | null
+  created_at: string
 }
 
 export interface FuncionarioComObra extends Funcionario {

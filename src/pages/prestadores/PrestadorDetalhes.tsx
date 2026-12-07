@@ -7,7 +7,6 @@ import { gerarBlobPdf, gerarEAbrirPdf } from '../../lib/gerarPdf'
 import { enviarParaAssinatura, sincronizarAssinaturas } from '../../lib/autentique'
 import { EMPRESA } from '../../lib/empresa'
 import { Trash2 } from 'lucide-react'
-import { ContratoPrestacaoServicos } from '../../pdf/ContratoPrestacaoServicos'
 import type { ContratoPrestador, EnvioAssinatura, Obra, Prestador } from '../../lib/types'
 
 const statusAssinaturaLabel: Record<EnvioAssinatura['status'], string> = {
@@ -116,7 +115,7 @@ export default function PrestadorDetalhes() {
     try {
       const obra = obras.find((o) => o.id === contrato.obra_id) ?? null
       await gerarEAbrirPdf(
-        <ContratoPrestacaoServicos prestador={prestador} contrato={contrato} obra={obra} />,
+        (m) => <m.ContratoPrestacaoServicos prestador={prestador} contrato={contrato} obra={obra} />,
         `contrato-prestacao-servicos-${prestador.razao_social}.pdf`
       )
     } catch (e) {
@@ -139,7 +138,7 @@ export default function PrestadorDetalhes() {
 
     try {
       const obra = obras.find((o) => o.id === contrato.obra_id) ?? null
-      const blob = await gerarBlobPdf(<ContratoPrestacaoServicos prestador={prestador} contrato={contrato} obra={obra} />)
+      const blob = await gerarBlobPdf((m) => <m.ContratoPrestacaoServicos prestador={prestador} contrato={contrato} obra={obra} />)
       const { documentId } = await enviarParaAssinatura(blob, `contrato-prestacao-servicos-${prestador.razao_social}.pdf`, [
         { name: prestador.responsavel_nome ?? prestador.razao_social, email: prestador.email },
         { name: EMPRESA.representante.nome, email: EMPRESA.representante.email },

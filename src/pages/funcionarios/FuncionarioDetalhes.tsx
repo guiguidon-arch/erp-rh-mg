@@ -5,7 +5,7 @@ import { formatarCpf } from '../../lib/cpf'
 import { formatarData } from '../../lib/formatters'
 import { categoriaLabel, statusVencimento } from '../../lib/documentos'
 import { EPIS_PADRAO } from '../../lib/episPadrao'
-import { gerarBlobPdf, gerarEAbrirPdf } from '../../lib/gerarPdf'
+import { gerarBlobPdf, gerarEAbrirPdf, type ModelosPdf } from '../../lib/gerarPdf'
 import {
   copiarDocumentosParaSharePoint,
   enviarParaAssinatura,
@@ -26,30 +26,34 @@ import {
   IdCard,
   Landmark,
   Mail,
+  PackageCheck,
   Paperclip,
   Pencil,
   Phone,
   Trash2,
+  Undo2,
   User,
   Users,
 } from 'lucide-react'
 import { CampoArquivo } from '../../components/CampoArquivo'
 import { classeStatus, iniciais as calcularIniciais, obraEhEscritorio, statusLabel } from '../../lib/funcionarioUi'
-import { FichaRegistro } from '../../pdf/FichaRegistro'
-import { ContratoExperiencia } from '../../pdf/ContratoExperiencia'
-import { ContratoPrestacaoServicosPF } from '../../pdf/ContratoPrestacaoServicosPF'
-import { FichaEpi } from '../../pdf/FichaEpi'
+import { cpfValido } from '../../lib/cpf'
+import { registrarAcesso } from '../../lib/auditoria'
+import { admissaoRecente, alertasDoFuncionario, checklistAdmissao, hojeISO } from '../../lib/prazos'
+import { AbaAdmissao } from './AbaAdmissao'
+import { AbaContrato } from './AbaContrato'
 import type {
   CategoriaDocumento,
   Dependente,
   DocumentoFuncionario,
   EnvioAssinatura,
   EpiFuncionario,
+  FeriasFuncionario,
   FuncionarioComObra,
   HistoricoFuncionario,
   TipoDocumentoAssinatura,
 } from '../../lib/types'
-import { tipoChavePixLabel } from '../../lib/types'
+import { tipoChavePixLabel, tipoDesligamentoLabel } from '../../lib/types'
 
 const tipoDocumentoLabel: Record<TipoDocumentoAssinatura, string> = {
   ficha_registro: 'Ficha de Cadastro de Empregado',
@@ -64,8 +68,8 @@ const statusAssinaturaLabel: Record<EnvioAssinatura['status'], string> = {
   rejeitado: 'Rejeitado',
 }
 
-type Aba ='dados' | 'documentos' | 'dependentes' | 'epis' | 'historico'
-const ABAS_VALIDAS: Aba[] = ['dados', 'documentos', 'dependentes', 'epis', 'historico']
+type Aba = 'dados' | 'admissao' | 'documentos' | 'contrato' | 'dependentes' | 'epis' | 'historico'
+const ABAS_VALIDAS: Aba[] = ['dados', 'admissao', 'documentos', 'contrato', 'dependentes', 'epis', 'historico']
 
 const tipoHistoricoLabel: Record<HistoricoFuncionario['tipo'], string> = {
   promocao: 'Mudança de função',
@@ -94,6 +98,7 @@ export default function FuncionarioDetalhes() {
   const [epis, setEpis] = useState<EpiFuncionario[]>([])
   const [historico, setHistorico] = useState<HistoricoFuncionario[]>([])
   const [envios, setEnvios] = useState<EnvioAssinatura[]>([])
+  const [ferias, setFerias] = useState<FeriasFuncionario[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [gerandoPdf, setGerandoPdf] = useState<string | null>(null)
@@ -115,6 +120,7 @@ export default function FuncionarioDetalhes() {
   const [novoDependenteNascimento, setNovoDependenteNascimento] = useState('')
   const [novoDependenteCpf, setNovoDependenteCpf] = useState('')
   const [novoDependenteIr, setNovoDependenteIr] = useState<'' | 'sim' | 'nao'>('')
+  const [avisoDependente, setAvisoDependente] = useState<string | null>(null)
 
   const [categoriaUpload, setCategoriaUpload] = useState<CategoriaDocumento | ''>('')
   const [vencimentoUpload, setVencimentoUpload] = useState('')
@@ -131,15 +137,23 @@ export default function FuncionarioDetalhes() {
     if (mostrarCarregando) setLoading(true)
     if (mostrarCarregando) setError(null)
 
-    const [{ data: func, error: erroFunc }, { data: deps }, { data: docs }, { data: episData }, { data: hist }, { data: enviosData }] =
-      await Promise.all([
-        supabase.from('funcionarios').select('*, obra:obras(id, nome)').eq('id', id).single(),
-        supabase.from('dependentes').select('*').eq('funcionario_id', id).order('nome'),
-        supabase.from('documentos_funcionario').select('*').eq('funcionario_id', id).order('created_at', { ascending: false }),
-        supabase.from('epis_funcionario').select('*').eq('funcionario_id', id).order('data_entrega', { ascending: false }),
-        supabase.from('historico_funcionario').select('*').eq('funcionario_id', id).order('data', { ascending: false }),
-        supabase.from('envios_assinatura').select('*').eq('funcionario_id', id).order('created_at', { ascending: false }),
-      ])
+    const [
+      { data: func, error: erroFunc },
+      { data: deps },
+      { data: docs },
+      { data: episData },
+      { data: hist },
+      { data: enviosData },
+      { data: feriasData },
+    ] = await Promise.all([
+      supabase.from('funcionarios').select('*, obra:obras(id, nome)').eq('id', id).single(),
+      supabase.from('dependentes').select('*').eq('funcionario_id', id).order('nome'),
+      supabase.from('documentos_funcionario').select('*').eq('funcionario_id', id).order('created_at', { ascending: false }),
+      supabase.from('epis_funcionario').select('*').eq('funcionario_id', id).order('data_entrega', { ascending: false }),
+      supabase.from('historico_funcionario').select('*').eq('funcionario_id', id).order('data', { ascending: false }),
+      supabase.from('envios_assinatura').select('*').eq('funcionario_id', id).order('created_at', { ascending: false }),
+      supabase.from('ferias_funcionario').select('*').eq('funcionario_id', id).order('periodo_aquisitivo_inicio'),
+    ])
 
     if (erroFunc) {
       setError(erroFunc.message)
@@ -154,6 +168,13 @@ export default function FuncionarioDetalhes() {
       setEpis(episData ?? [])
       setHistorico(hist ?? [])
       setEnvios(enviosData ?? [])
+      setFerias(feriasData ?? [])
+      registrarAcesso('visualizar', {
+        tabela: 'funcionarios',
+        registroId: funcCarregado.id,
+        funcionarioId: funcCarregado.id,
+        descricao: funcCarregado.nome,
+      })
     }
     setLoading(false)
   }
@@ -189,6 +210,15 @@ export default function FuncionarioDetalhes() {
     carregar()
   }
 
+  async function registrarDevolucaoEpi(epi: EpiFuncionario) {
+    const { error } = await supabase
+      .from('epis_funcionario')
+      .update({ data_devolucao: epi.data_devolucao ? null : hojeISO() })
+      .eq('id', epi.id)
+    if (error) setError(error.message)
+    else carregar(false)
+  }
+
   async function adicionarEpisPadrao() {
     setAdicionandoEpisPadrao(true)
 
@@ -213,12 +243,14 @@ export default function FuncionarioDetalhes() {
     carregar()
   }
 
-  function montarDocumento(tipo: TipoDocumentoAssinatura) {
-    if (!funcionario) return null
-    if (tipo === 'ficha_registro') return <FichaRegistro funcionario={funcionario} dependentes={dependentes} />
-    if (tipo === 'contrato_experiencia') return <ContratoExperiencia funcionario={funcionario} />
-    if (tipo === 'contrato_prestacao') return <ContratoPrestacaoServicosPF funcionario={funcionario} />
-    return <FichaEpi funcionario={funcionario} epis={epis} />
+  // Os modelos de PDF chegam por "m" (carregados só na hora de gerar)
+  function montarDocumento(tipo: TipoDocumentoAssinatura, f: FuncionarioComObra) {
+    return (m: ModelosPdf) => {
+      if (tipo === 'ficha_registro') return <m.FichaRegistro funcionario={f} dependentes={dependentes} />
+      if (tipo === 'contrato_experiencia') return <m.ContratoExperiencia funcionario={f} />
+      if (tipo === 'contrato_prestacao') return <m.ContratoPrestacaoServicosPF funcionario={f} />
+      return <m.FichaEpi funcionario={f} epis={epis} />
+    }
   }
 
   function nomeArquivo(tipo: TipoDocumentoAssinatura) {
@@ -258,7 +290,8 @@ export default function FuncionarioDetalhes() {
     if (!funcionario) return
     setGerandoPdf(tipo)
     try {
-      await gerarEAbrirPdf(montarDocumento(tipo)!, nomeArquivo(tipo))
+      await gerarEAbrirPdf(montarDocumento(tipo, funcionario), nomeArquivo(tipo))
+      registrarAcesso('gerar_pdf', { funcionarioId: funcionario.id, descricao: tipoDocumentoLabel[tipo] })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao gerar PDF.')
     } finally {
@@ -279,7 +312,7 @@ export default function FuncionarioDetalhes() {
     setError(null)
 
     try {
-      const blob = await gerarBlobPdf(montarDocumento(tipo)!)
+      const blob = await gerarBlobPdf(montarDocumento(tipo, funcionario))
       const { documentId } = await enviarParaAssinatura(blob, nomeArquivo(tipo), signatarios)
 
       const { error: erroInsert } = await supabase.from('envios_assinatura').insert({
@@ -342,6 +375,12 @@ export default function FuncionarioDetalhes() {
   }
 
   async function baixarAssinado(envio: EnvioAssinatura) {
+    registrarAcesso('baixar', {
+      tabela: 'envios_assinatura',
+      registroId: envio.id,
+      funcionarioId: id,
+      descricao: `${tipoDocumentoLabel[envio.tipo_documento]} (assinado)`,
+    })
     if (envio.storage_path_assinado) {
       const { data, error } = await supabase.storage
         .from('documentos-funcionarios')
@@ -420,6 +459,12 @@ export default function FuncionarioDetalhes() {
     }
 
     window.open(data.signedUrl, '_blank')
+    registrarAcesso('baixar', {
+      tabela: 'documentos_funcionario',
+      registroId: doc.id,
+      funcionarioId: id,
+      descricao: `${categoriaLabel[doc.categoria]}: ${doc.nome_arquivo}`,
+    })
   }
 
   async function removerDocumento(doc: DocumentoFuncionario) {
@@ -431,6 +476,11 @@ export default function FuncionarioDetalhes() {
   async function adicionarDependente(event: FormEvent) {
     event.preventDefault()
     if (!novoDependenteNome.trim()) return
+    setAvisoDependente(null)
+    if (novoDependenteCpf.trim() && !cpfValido(novoDependenteCpf)) {
+      setAvisoDependente('CPF do dependente inválido. Confira os números (ou deixe em branco).')
+      return
+    }
 
     const { error } = await supabase.from('dependentes').insert({
       funcionario_id: id,
@@ -466,9 +516,17 @@ export default function FuncionarioDetalhes() {
   const iniciais = calcularIniciais(funcionario.nome)
   const assinaturasPendentes = envios.filter((e) => e.status === 'enviado').length
 
-  const abas: Array<{ chave: Aba; rotulo: string; contagem?: number }> = [
+  const itensAdmissao = checklistAdmissao(funcionario, documentos, envios)
+  const admissaoFeitos = itensAdmissao.filter((i) => i.ok).length
+  // Cadastros antigos não ficam "cobrando" o checklist (a aba continua disponível)
+  const admissaoCompleta = admissaoFeitos === itensAdmissao.length || !admissaoRecente(funcionario)
+  const alertasPrazo = alertasDoFuncionario(funcionario, ferias)
+
+  const abas: Array<{ chave: Aba; rotulo: string; contagem?: number; alerta?: boolean }> = [
     { chave: 'dados', rotulo: 'Dados' },
+    { chave: 'admissao', rotulo: 'Admissão', alerta: !admissaoCompleta && funcionario.status !== 'desligado' },
     { chave: 'documentos', rotulo: 'Documentos', contagem: documentos.length },
+    { chave: 'contrato', rotulo: 'Contrato e férias', alerta: alertasPrazo.length > 0 },
     { chave: 'dependentes', rotulo: 'Dependentes', contagem: dependentes.length },
     { chave: 'epis', rotulo: 'EPIs', contagem: epis.length },
     { chave: 'historico', rotulo: 'Histórico', contagem: historico.length },
@@ -490,10 +548,30 @@ export default function FuncionarioDetalhes() {
                 {assinaturasPendentes} assinatura{assinaturasPendentes > 1 ? 's' : ''} pendente{assinaturasPendentes > 1 ? 's' : ''}
               </span>
             )}
+            {!admissaoCompleta && funcionario.status !== 'desligado' && (
+              <button type="button" className="badge aviso badge-btn" onClick={() => trocarAba('admissao')}>
+                Admissão {admissaoFeitos}/{itensAdmissao.length}
+              </button>
+            )}
+            {alertasPrazo.map((a) => (
+              <button
+                key={a.chave}
+                type="button"
+                className={`badge ${a.vencido ? 'perigo' : 'aviso'} badge-btn`}
+                onClick={() => trocarAba(a.aba)}
+              >
+                {a.titulo} {formatarData(a.data)}
+              </button>
+            ))}
           </div>
           <div className="subtitulo">
             {funcionario.cargo ?? 'Função não informada'} · {funcionario.obra?.nome ?? 'Escritório / sem obra'}
             {funcionario.data_admissao && ` · desde ${formatarData(funcionario.data_admissao)}`}
+            {funcionario.status === 'desligado' &&
+              funcionario.desligamento_data &&
+              ` · desligado em ${formatarData(funcionario.desligamento_data)}${
+                funcionario.desligamento_tipo ? ` (${tipoDesligamentoLabel[funcionario.desligamento_tipo].toLowerCase()})` : ''
+              }`}
           </div>
           <div className="ficha-contatos">
             {funcionario.telefone && (
@@ -534,11 +612,32 @@ export default function FuncionarioDetalhes() {
           >
             {a.rotulo}
             {a.contagem !== undefined && a.contagem > 0 && <span className="contagem">{a.contagem}</span>}
+            {a.alerta && <span className="ponto-alerta" aria-label="requer atenção" />}
           </button>
         ))}
       </nav>
 
       <div className="paineis">
+      {aba === 'admissao' && (
+        <AbaAdmissao
+          funcionarioId={funcionario.id}
+          itens={itensAdmissao}
+          enviadoContabilidadeEm={funcionario.enviado_contabilidade_em}
+          onIrPara={(a) => trocarAba(a)}
+          onAtualizar={() => carregar(false)}
+        />
+      )}
+
+      {aba === 'contrato' && (
+        <AbaContrato
+          funcionario={funcionario}
+          ferias={ferias}
+          epis={epis}
+          onAtualizar={() => carregar(false)}
+          onIrPara={(a) => trocarAba(a)}
+        />
+      )}
+
       {aba === 'documentos' && (
       <section className="painel">
         <h2>
@@ -874,6 +973,7 @@ export default function FuncionarioDetalhes() {
           </div>
           <button type="submit">Adicionar</button>
         </form>
+        {avisoDependente && <p className="error-text">{avisoDependente}</p>}
       </section>
       )}
 
@@ -1003,6 +1103,15 @@ export default function FuncionarioDetalhes() {
                   <td>{epi.fabricante ?? '—'}</td>
                   <td>
                     <div className="acoes-linha">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title={epi.data_devolucao ? 'Desfazer devolução' : 'Registrar devolução hoje'}
+                        aria-label={epi.data_devolucao ? 'Desfazer devolução' : 'Registrar devolução hoje'}
+                        onClick={() => registrarDevolucaoEpi(epi)}
+                      >
+                        {epi.data_devolucao ? <Undo2 size={17} /> : <PackageCheck size={17} />}
+                      </button>
                       <button
                         type="button"
                         className="icon-btn danger"
