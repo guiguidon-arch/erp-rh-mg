@@ -10,6 +10,30 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 export const SESSAO_EXPIRADA_KEY = 'erp-rh-sessao-expirada'
+/** Marcado quando a pessoa chega por link de convite ou "esqueci minha senha" */
+export const DEFINIR_SENHA_KEY = 'erp-rh-definir-senha'
+/** Mensagem a mostrar no login quando o link do e-mail é inválido/expirado */
+export const ERRO_LINK_KEY = 'erp-rh-erro-link'
+
+// Links enviados por e-mail pelo Supabase (convite, recuperação de senha)
+// chegam com informações depois do "#" no endereço. Lemos isso ANTES de criar
+// o cliente, porque o supabase-js apaga essa parte do endereço ao processá-la.
+{
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const tipo = hash.get('type')
+  if (tipo === 'invite' || tipo === 'recovery') {
+    sessionStorage.setItem(DEFINIR_SENHA_KEY, tipo === 'invite' ? 'convite' : 'recuperacao')
+  }
+  if (hash.get('error')) {
+    const codigo = hash.get('error_code') ?? ''
+    sessionStorage.setItem(
+      ERRO_LINK_KEY,
+      /expired|otp/i.test(codigo)
+        ? 'Este link expirou ou já foi usado. Peça um novo convite ou clique em "Esqueci minha senha".'
+        : `O link não é válido: ${hash.get('error_description') ?? codigo}`
+    )
+  }
+}
 
 let supabaseRef: SupabaseClient
 let saindoPorSessaoInvalida = false

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { DEFINIR_SENHA_KEY, supabase } from '../lib/supabase'
 
 const TAMANHO_MINIMO = 8
 
@@ -20,6 +20,8 @@ function traduzirErro(mensagem: string): string {
 
 export default function TrocarSenha() {
   const navigate = useNavigate()
+  // "convite" ou "recuperacao" quando a pessoa chegou por link de e-mail
+  const [modo] = useState(() => sessionStorage.getItem(DEFINIR_SENHA_KEY))
   const [novaSenha, setNovaSenha] = useState('')
   const [confirmacao, setConfirmacao] = useState('')
   const [salvando, setSalvando] = useState(false)
@@ -48,6 +50,7 @@ export default function TrocarSenha() {
       return
     }
 
+    sessionStorage.removeItem(DEFINIR_SENHA_KEY)
     setNovaSenha('')
     setConfirmacao('')
     setSucesso(true)
@@ -55,11 +58,21 @@ export default function TrocarSenha() {
 
   return (
     <div>
-      <h1>Trocar senha</h1>
+      <h1>{modo ? 'Defina sua senha' : 'Trocar senha'}</h1>
+
+      {modo && !sucesso && (
+        <p style={{ maxWidth: 480, color: 'var(--text-muted)' }}>
+          {modo === 'convite'
+            ? 'Bem-vindo(a) ao ERP RH da M&G! Para concluir seu acesso, crie uma senha. Você vai usá-la junto com seu e-mail para entrar no sistema.'
+            : 'Crie uma nova senha para sua conta.'}
+        </p>
+      )}
 
       {sucesso ? (
         <div style={{ maxWidth: 480 }}>
-          <p>Senha alterada com sucesso. Use a nova senha no próximo login.</p>
+          <p>
+            {modo ? 'Senha criada com sucesso. Use seu e-mail e essa senha para entrar no sistema.' : 'Senha alterada com sucesso. Use a nova senha no próximo login.'}
+          </p>
           <button type="button" className="primary" onClick={() => navigate('/')} style={{ marginTop: 16 }}>
             Voltar ao sistema
           </button>
@@ -93,11 +106,13 @@ export default function TrocarSenha() {
 
           <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
             <button type="submit" className="primary" disabled={salvando}>
-              {salvando ? 'Salvando...' : 'Salvar nova senha'}
+              {salvando ? 'Salvando...' : modo ? 'Criar senha' : 'Salvar nova senha'}
             </button>
-            <button type="button" onClick={() => navigate(-1)}>
-              Cancelar
-            </button>
+            {!modo && (
+              <button type="button" onClick={() => navigate(-1)}>
+                Cancelar
+              </button>
+            )}
           </div>
         </form>
       )}

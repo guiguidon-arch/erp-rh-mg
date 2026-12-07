@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { SESSAO_EXPIRADA_KEY } from '../lib/supabase'
+import { ERRO_LINK_KEY, SESSAO_EXPIRADA_KEY, supabase } from '../lib/supabase'
 
 function traduzirErro(mensagem: string): string {
   if (mensagem.includes('Invalid login credentials')) return 'E-mail ou senha inválidos.'
@@ -23,6 +23,38 @@ export default function Login() {
     if (expirou) sessionStorage.removeItem(SESSAO_EXPIRADA_KEY)
     return expirou
   })
+
+  const [erroLink] = useState(() => {
+    const mensagem = sessionStorage.getItem(ERRO_LINK_KEY)
+    if (mensagem) sessionStorage.removeItem(ERRO_LINK_KEY)
+    return mensagem
+  })
+
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [enviandoLink, setEnviandoLink] = useState(false)
+
+  async function esqueciSenha() {
+    setError(null)
+    setAviso(null)
+    if (!email) {
+      setError('Digite seu e-mail no campo acima e clique de novo em "Esqueci minha senha".')
+      return
+    }
+    setEnviandoLink(true)
+    const { error: erroEnvio } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    })
+    setEnviandoLink(false)
+    if (erroEnvio) {
+      setError(
+        /rate limit|seconds/i.test(erroEnvio.message)
+          ? 'Muitos pedidos seguidos. Aguarde alguns minutos e tente de novo.'
+          : erroEnvio.message
+      )
+      return
+    }
+    setAviso(`Se ${email} tiver acesso ao sistema, vai chegar um e-mail com um link para criar uma nova senha.`)
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -62,6 +94,8 @@ export default function Login() {
           </p>
         )}
 
+        {erroLink && <p className="error-text" style={{ textAlign: 'center', margin: 0 }}>{erroLink}</p>}
+
         <label htmlFor="email">E-mail</label>
         <input
           id="email"
@@ -83,9 +117,19 @@ export default function Login() {
         />
 
         {error && <p className="error-text">{error}</p>}
+        {aviso && <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0 }}>{aviso}</p>}
 
         <button type="submit" className="primary" disabled={submitting} style={{ marginTop: 8 }}>
           {submitting ? 'Entrando...' : 'Entrar'}
+        </button>
+
+        <button
+          type="button"
+          onClick={esqueciSenha}
+          disabled={enviandoLink}
+          style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: 14, textDecoration: 'underline', cursor: 'pointer' }}
+        >
+          {enviandoLink ? 'Enviando...' : 'Esqueci minha senha'}
         </button>
       </form>
     </div>

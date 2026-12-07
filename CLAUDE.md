@@ -253,6 +253,16 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   com Sites.ReadWrite.All + consentimento de admin; as 4 variáveis
   `SHAREPOINT_*` configuradas na Vercel. Teste de conexão OK em produção em
   2026-12-07. O client secret do Entra vence em 24 meses (~dez/2028).
+- [x] Convites por e-mail (Supabase → Authentication → Users → Invite user)
+  e "Esqueci minha senha" na tela de login: `src/lib/supabase.ts` lê o
+  `#type=invite|recovery` do link ANTES de criar o cliente (o supabase-js
+  apaga o hash) e marca `DEFINIR_SENHA_KEY`; `ProtectedRoute` obriga a ir para
+  `/trocar-senha` ("Defina sua senha") até criar a senha. Link
+  expirado/inválido (`#error=...`) mostra aviso em português no login.
+  Requer no Supabase → Authentication → URL Configuration: Site URL =
+  https://erp-rh-mg.vercel.app e Redirect URLs com
+  https://erp-rh-mg.vercel.app/** e http://localhost:5173/** (o padrão era
+  localhost, o que fazia o convite abrir "localhost" e falhar).
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads

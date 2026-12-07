@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { DEFINIR_SENHA_KEY, supabase } from '../lib/supabase'
 
 interface AuthContextValue {
   user: User | null
@@ -35,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    sessionStorage.removeItem(DEFINIR_SENHA_KEY)
     await supabase.auth.signOut()
   }
 
