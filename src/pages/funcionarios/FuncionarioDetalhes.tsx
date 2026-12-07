@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatarCpf } from '../../lib/cpf'
 import { formatarData } from '../../lib/formatters'
@@ -14,7 +14,25 @@ import {
   type Signatario,
 } from '../../lib/autentique'
 import { EMPRESA } from '../../lib/empresa'
-import { Download, Paperclip, Trash2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Briefcase,
+  Download,
+  FileSignature,
+  FolderOpen,
+  HardHat,
+  Heart,
+  History,
+  IdCard,
+  Landmark,
+  Mail,
+  Paperclip,
+  Pencil,
+  Phone,
+  Trash2,
+  User,
+  Users,
+} from 'lucide-react'
 import { CampoArquivo } from '../../components/CampoArquivo'
 import { FichaRegistro } from '../../pdf/FichaRegistro'
 import { ContratoExperiencia } from '../../pdf/ContratoExperiencia'
@@ -53,6 +71,17 @@ const statusLabel: Record<StatusFuncionario, string> = {
   desligado: 'Desligado',
 }
 
+// Cor do selo de status no cabeçalho
+const classeStatus: Record<StatusFuncionario, string> = {
+  ativo: 'ok',
+  afastado: 'aviso',
+  ferias: 'info',
+  desligado: 'perigo',
+}
+
+type Aba = 'dados' | 'documentos' | 'dependentes' | 'epis' | 'historico'
+const ABAS_VALIDAS: Aba[] = ['dados', 'documentos', 'dependentes', 'epis', 'historico']
+
 const tipoHistoricoLabel: Record<HistoricoFuncionario['tipo'], string> = {
   promocao: 'Mudança de função',
   reajuste_salarial: 'Reajuste salarial',
@@ -65,6 +94,14 @@ const tipoHistoricoLabel: Record<HistoricoFuncionario['tipo'], string> = {
 export default function FuncionarioDetalhes() {
   const { id } = useParams()
   const navigate = useNavigate()
+
+  // A aba fica no endereço (?aba=documentos), então F5 e "voltar" mantêm a aba aberta
+  const [parametros, setParametros] = useSearchParams()
+  const abaUrl = parametros.get('aba') as Aba | null
+  const aba: Aba = abaUrl && ABAS_VALIDAS.includes(abaUrl) ? abaUrl : 'dados'
+  function trocarAba(nova: Aba) {
+    setParametros(nova === 'dados' ? {} : { aba: nova }, { replace: true })
+  }
 
   const [funcionario, setFuncionario] = useState<FuncionarioComObra | null>(null)
   const [dependentes, setDependentes] = useState<Dependente[]>([])
@@ -441,24 +478,94 @@ export default function FuncionarioDetalhes() {
   if (error) return <p className="error-text">Erro: {error}</p>
   if (!funcionario) return <p>Funcionário não encontrado.</p>
 
+  const iniciais = funcionario.nome
+    .split(/\s+/)
+    .filter((p) => p.length > 2)
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+  const assinaturasPendentes = envios.filter((e) => e.status === 'enviado').length
+
+  const abas: Array<{ chave: Aba; rotulo: string; contagem?: number }> = [
+    { chave: 'dados', rotulo: 'Dados' },
+    { chave: 'documentos', rotulo: 'Documentos', contagem: documentos.length },
+    { chave: 'dependentes', rotulo: 'Dependentes', contagem: dependentes.length },
+    { chave: 'epis', rotulo: 'EPIs', contagem: epis.length },
+    { chave: 'historico', rotulo: 'Histórico', contagem: historico.length },
+  ]
+
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-        <h1>{funcionario.nome}</h1>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <Link to={`/funcionarios/${id}/editar`}>
-            <button type="button">Editar</button>
-          </Link>
+      <div className="ficha-topo">
+        <div className="avatar" aria-hidden="true">
+          {iniciais || '?'}
+        </div>
+        <div style={{ flex: 1, minWidth: 260 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 style={{ fontSize: 24 }}>{funcionario.nome}</h1>
+            <span className={`badge ${classeStatus[funcionario.status]}`}>{statusLabel[funcionario.status]}</span>
+            {funcionario.tipo_contrato && <span className="badge marca">{funcionario.tipo_contrato}</span>}
+            {assinaturasPendentes > 0 && (
+              <span className="badge aviso">
+                {assinaturasPendentes} assinatura{assinaturasPendentes > 1 ? 's' : ''} pendente{assinaturasPendentes > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+          <div className="subtitulo">
+            {funcionario.cargo ?? 'Função não informada'} · {funcionario.obra?.nome ?? 'Escritório / sem obra'}
+            {funcionario.data_admissao && ` · desde ${formatarData(funcionario.data_admissao)}`}
+          </div>
+          <div className="ficha-contatos">
+            {funcionario.telefone && (
+              <span>
+                <Phone size={15} /> {funcionario.telefone}
+              </span>
+            )}
+            {funcionario.email && (
+              <span>
+                <Mail size={15} /> {funcionario.email}
+              </span>
+            )}
+            <span>
+              <IdCard size={15} /> CPF {formatarCpf(funcionario.cpf)}
+            </span>
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignSelf: 'flex-start' }}>
           <button type="button" onClick={() => navigate('/funcionarios')}>
-            Voltar
+            <ArrowLeft size={16} /> Voltar
           </button>
+          <Link to={`/funcionarios/${id}/editar`}>
+            <button type="button" className="primary">
+              <Pencil size={16} /> Editar
+            </button>
+          </Link>
         </div>
       </div>
 
-      <span className="badge">{statusLabel[funcionario.status]}</span>
+      <nav className="abas" aria-label="Seções da ficha">
+        {abas.map((a) => (
+          <button
+            key={a.chave}
+            type="button"
+            className={aba === a.chave ? 'ativa' : ''}
+            aria-current={aba === a.chave ? 'page' : undefined}
+            onClick={() => trocarAba(a.chave)}
+          >
+            {a.rotulo}
+            {a.contagem !== undefined && a.contagem > 0 && <span className="contagem">{a.contagem}</span>}
+          </button>
+        ))}
+      </nav>
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Documentos para assinatura</h2>
+      <div className="paineis">
+      {aba === 'documentos' && (
+      <section className="painel">
+        <h2>
+          <FileSignature size={18} /> Documentos para assinatura
+        </h2>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12, flexWrap: 'wrap' }}>
           <label htmlFor="meio-envio" style={{ margin: 0 }}>
             O colaborador recebe o link por:
@@ -528,7 +635,11 @@ export default function FuncionarioDetalhes() {
                   <tr key={envio.id}>
                     <td>{tipoDocumentoLabel[envio.tipo_documento]}</td>
                     <td>
-                      <span className="badge">{statusAssinaturaLabel[envio.status]}</span>
+                      <span
+                        className={`badge ${envio.status === 'assinado' ? 'ok' : envio.status === 'rejeitado' ? 'perigo' : 'aviso'}`}
+                      >
+                        {statusAssinaturaLabel[envio.status]}
+                      </span>
                     </td>
                     <td>{formatarData(envio.created_at)}</td>
                     <td style={{ display: 'flex', gap: 8 }}>
@@ -550,10 +661,15 @@ export default function FuncionarioDetalhes() {
           </>
         )}
       </section>
+      )}
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Dados pessoais</h2>
-        <dl style={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8 }}>
+      {aba === 'dados' && (
+      <>
+      <section className="painel">
+        <h2>
+          <User size={18} /> Dados pessoais
+        </h2>
+        <dl className="campos">
           <dt style={{ color: 'var(--text-muted)' }}>CPF</dt>
           <dd style={{ margin: 0 }}>{formatarCpf(funcionario.cpf)}</dd>
           <dt style={{ color: 'var(--text-muted)' }}>RG</dt>
@@ -589,9 +705,11 @@ export default function FuncionarioDetalhes() {
       </section>
 
       {(funcionario.estado_civil === 'Casado(a)' || funcionario.estado_civil === 'União Estável') && (
-        <section style={{ marginTop: 24 }}>
-          <h2>Cônjuge</h2>
-          <dl style={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8 }}>
+        <section className="painel">
+          <h2>
+            <Heart size={18} /> Cônjuge
+          </h2>
+          <dl className="campos">
             <dt style={{ color: 'var(--text-muted)' }}>CPF</dt>
             <dd style={{ margin: 0 }}>{funcionario.conjuge_cpf ? formatarCpf(funcionario.conjuge_cpf) : '—'}</dd>
             <dt style={{ color: 'var(--text-muted)' }}>Nascimento</dt>
@@ -606,9 +724,11 @@ export default function FuncionarioDetalhes() {
         </section>
       )}
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Documentos e informações</h2>
-        <dl style={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8 }}>
+      <section className="painel">
+        <h2>
+          <IdCard size={18} /> Documentos pessoais
+        </h2>
+        <dl className="campos">
           <dt style={{ color: 'var(--text-muted)' }}>CTPS</dt>
           <dd style={{ margin: 0 }}>
             {funcionario.ctps_numero
@@ -628,9 +748,11 @@ export default function FuncionarioDetalhes() {
         </dl>
       </section>
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Dados bancários e benefícios</h2>
-        <dl style={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8 }}>
+      <section className="painel">
+        <h2>
+          <Landmark size={18} /> Dados bancários e benefícios
+        </h2>
+        <dl className="campos">
           <dt style={{ color: 'var(--text-muted)' }}>Banco</dt>
           <dd style={{ margin: 0 }}>{funcionario.banco ?? '—'}</dd>
           <dt style={{ color: 'var(--text-muted)' }}>Agência / Conta</dt>
@@ -659,9 +781,11 @@ export default function FuncionarioDetalhes() {
         </dl>
       </section>
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Dados contratuais</h2>
-        <dl style={{ display: 'grid', gridTemplateColumns: '160px 1fr', rowGap: 8 }}>
+      <section className="painel">
+        <h2>
+          <Briefcase size={18} /> Dados contratuais
+        </h2>
+        <dl className="campos">
           <dt style={{ color: 'var(--text-muted)' }}>Função</dt>
           <dd style={{ margin: 0 }}>{funcionario.cargo ?? '—'}</dd>
           <dt style={{ color: 'var(--text-muted)' }}>Departamento</dt>
@@ -678,9 +802,14 @@ export default function FuncionarioDetalhes() {
           <dd style={{ margin: 0 }}>{funcionario.obra?.nome ?? 'Sem obra vinculada'}</dd>
         </dl>
       </section>
+      </>
+      )}
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Dependentes</h2>
+      {aba === 'dependentes' && (
+      <section className="painel">
+        <h2>
+          <Users size={18} /> Dependentes
+        </h2>
         {dependentes.length === 0 && <p>Nenhum dependente cadastrado.</p>}
         {dependentes.length > 0 && (
           <table>
@@ -768,9 +897,13 @@ export default function FuncionarioDetalhes() {
           <button type="submit">Adicionar</button>
         </form>
       </section>
+      )}
 
-      <section style={{ marginTop: 24 }}>
-        <h2>Documentos</h2>
+      {aba === 'documentos' && (
+      <section className="painel">
+        <h2>
+          <FolderOpen size={18} /> Documentos anexados
+        </h2>
         {avisoDocumento && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoDocumento}</p>}
         {documentos.length === 0 && <p>Nenhum documento anexado ainda.</p>}
         {documentos.length > 0 && (
@@ -792,12 +925,8 @@ export default function FuncionarioDetalhes() {
                     <td>{doc.nome_arquivo}</td>
                     <td>
                       {formatarData(doc.data_vencimento)}{' '}
-                      {vencimento === 'vencido' && (
-                        <span className="badge" style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}>
-                          Vencido
-                        </span>
-                      )}
-                      {vencimento === 'vencendo' && <span className="badge">Vence em breve</span>}
+                      {vencimento === 'vencido' && <span className="badge perigo">Vencido</span>}
+                      {vencimento === 'vencendo' && <span className="badge aviso">Vence em breve</span>}
                     </td>
                     <td>
                       <div className="acoes-linha">
@@ -857,9 +986,13 @@ export default function FuncionarioDetalhes() {
           </div>
         </form>
       </section>
+      )}
 
-      <section style={{ marginTop: 24 }}>
-        <h2>EPIs entregues</h2>
+      {aba === 'epis' && (
+      <section className="painel">
+        <h2>
+          <HardHat size={18} /> EPIs entregues
+        </h2>
         {epis.length === 0 && (
           <div style={{ marginBottom: 12 }}>
             <p style={{ marginBottom: 8 }}>Nenhum EPI cadastrado ainda.</p>
@@ -944,9 +1077,13 @@ export default function FuncionarioDetalhes() {
           <button type="submit">Adicionar</button>
         </form>
       </section>
+      )}
 
-      <section style={{ marginTop: 24, marginBottom: 24 }}>
-        <h2>Histórico de alterações</h2>
+      {aba === 'historico' && (
+      <section className="painel">
+        <h2>
+          <History size={18} /> Histórico de alterações
+        </h2>
         {historico.length === 0 && <p>Nenhuma alteração registrada ainda.</p>}
         {historico.length > 0 && (
           <table>
@@ -971,6 +1108,8 @@ export default function FuncionarioDetalhes() {
           </table>
         )}
       </section>
+      )}
+      </div>
     </div>
   )
 }
