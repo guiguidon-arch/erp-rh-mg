@@ -85,17 +85,38 @@ export default async function handler(
       body: formData,
     })
 
-    const dados = (await resposta.json()) as {
+    const texto = await resposta.text()
+    let dados: {
       errors?: Array<{ message: string }>
-      data?: { createDocument: { id: string; signatures: unknown } }
+      data?: { createDocument: { id: string; signatures: unknown } | null }
     }
-
-    if (dados.errors?.length) {
-      res.status(422).json({ error: dados.errors.map((e) => e.message).join('; ') })
+    try {
+      dados = JSON.parse(texto)
+    } catch {
+      // Resposta que não é JSON (fora do ar, bloqueio, limite de requisições...)
+      console.error('Autentique respondeu sem JSON', resposta.status, texto.slice(0, 500))
+      res.status(502).json({
+        error: `A Autentique não respondeu como esperado (HTTP ${resposta.status}). Tente de novo em alguns minutos ou use "Baixar PDF".`,
+      })
       return
     }
 
-    res.status(200).json({ documentId: dados.data!.createDocument.id, signatures: dados.data!.createDocument.signatures })
+    const mensagens = (dados.errors ?? []).map((e) => e.message)
+    if (mensagens.length > 0 || !dados.data?.createDocument) {
+      const original = mensagens.join('; ') || `HTTP ${resposta.status} sem documento criado`
+      console.error('Autentique recusou o envio:', original)
+      // Plano gratuito: há limite de documentos por mês
+      const limite = /limit|limite|quota|cota|plan|plano|credit|crédito|exceed|upgrade|assinatura.*(esgot|acab)/i.test(original)
+      res.status(422).json({
+        error: limite
+          ? `A Autentique recusou por limite do plano (${original}). Use "Baixar PDF" e colha a assinatura em papel, ou aguarde a renovação mensal / faça upgrade do plano.`
+          : `A Autentique recusou o envio: ${original}`,
+      })
+      return
+    }
+
+    const criado = dados.data.createDocument
+    res.status(200).json({ documentId: criado.id, signatures: criado.signatures })
   } catch (erro) {
     res.status(500).json({ error: erro instanceof Error ? erro.message : 'Erro ao enviar documento para a Autentique.' })
   }

@@ -801,3 +801,16 @@ button.badge-btn:hover {
 .form-row > * {
   flex: 1;
 }
+
+/* Escolha dos EPIs da lista padrão */
+.lista-padrao-epi {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.lista-padrao-itens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px 16px;
+}

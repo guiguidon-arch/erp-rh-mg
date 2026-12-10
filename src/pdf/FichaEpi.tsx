@@ -39,23 +39,28 @@ export function FichaEpi({ funcionario, epis }: { funcionario: Funcionario; epis
 
         <View style={styles.table}>
           <View style={styles.tableHeaderRow}>
-            <Text style={{ width: '7%' }}>Qtd.</Text>
-            <Text style={{ width: '22%' }}>Tipo de EPI</Text>
-            <Text style={{ width: '10%' }}>Nº CA</Text>
-            <Text style={{ width: '12%' }}>Entrega</Text>
-            <Text style={{ width: '12%' }}>Devolução</Text>
-            <Text style={{ width: '17%' }}>Fabricante</Text>
-            <Text style={{ width: '20%' }}>Assinatura</Text>
+            <Text style={{ width: '10%' }}>Recebido</Text>
+            <Text style={{ width: '6%' }}>Qtd.</Text>
+            <Text style={{ width: '21%' }}>Tipo de EPI</Text>
+            <Text style={{ width: '9%' }}>Nº CA</Text>
+            <Text style={{ width: '11%' }}>Entrega</Text>
+            <Text style={{ width: '11%' }}>Devolução</Text>
+            <Text style={{ width: '14%' }}>Fabricante</Text>
+            <Text style={{ width: '18%' }}>Assinatura</Text>
           </View>
           {epis.map((epi) => (
-            <View style={styles.tableRow} key={epi.id}>
-              <Text style={{ width: '7%' }}>{epi.quantidade}</Text>
-              <Text style={{ width: '22%' }}>{epi.tipo_epi}</Text>
-              <Text style={{ width: '10%' }}>{epi.numero_ca ?? '—'}</Text>
-              <Text style={{ width: '12%' }}>{formatarData(epi.data_entrega)}</Text>
-              <Text style={{ width: '12%' }}>{formatarData(epi.data_devolucao)}</Text>
-              <Text style={{ width: '17%' }}>{epi.fabricante ?? '—'}</Text>
-              <Text style={{ width: '20%' }}></Text>
+            <View style={styles.tableRow} key={epi.id} wrap={false}>
+              <View style={{ width: '10%' }}>
+                {/* Caixa para o funcionário ticar o que recebeu (na via impressa) */}
+                <View style={{ width: 10, height: 10, borderWidth: 1, borderColor: '#333', marginLeft: 8 }} />
+              </View>
+              <Text style={{ width: '6%' }}>{epi.quantidade}</Text>
+              <Text style={{ width: '21%' }}>{epi.tipo_epi}</Text>
+              <Text style={{ width: '9%' }}>{epi.numero_ca ?? '—'}</Text>
+              <Text style={{ width: '11%' }}>{formatarData(epi.data_entrega)}</Text>
+              <Text style={{ width: '11%' }}>{formatarData(epi.data_devolucao)}</Text>
+              <Text style={{ width: '14%' }}>{epi.fabricante ?? '—'}</Text>
+              <Text style={{ width: '18%' }}></Text>
             </View>
           ))}
           {epis.length === 0 && <Text style={{ marginTop: 6 }}>Nenhum EPI cadastrado até o momento.</Text>}

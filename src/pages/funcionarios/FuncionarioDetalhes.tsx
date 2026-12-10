@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { formatarCpf } from '../../lib/cpf'
 import { formatarData } from '../../lib/formatters'
-import { categoriaLabel, statusVencimento } from '../../lib/documentos'
+import { categoriaLabel, nomeSeguroParaStorage, statusVencimento } from '../../lib/documentos'
 import { EPIS_PADRAO } from '../../lib/episPadrao'
 import { gerarBlobPdf, gerarEAbrirPdf, type ModelosPdf } from '../../lib/gerarPdf'
 import {
@@ -25,6 +25,7 @@ import {
   History,
   IdCard,
   Landmark,
+  ListChecks,
   Mail,
   PackageCheck,
   Paperclip,
@@ -114,6 +115,8 @@ export default function FuncionarioDetalhes() {
   const [novoEpiFabricante, setNovoEpiFabricante] = useState('')
   const [novoEpiEntrega, setNovoEpiEntrega] = useState(() => new Date().toISOString().slice(0, 10))
   const [adicionandoEpisPadrao, setAdicionandoEpisPadrao] = useState(false)
+  const [mostrarListaPadrao, setMostrarListaPadrao] = useState(false)
+  const [episPadraoMarcados, setEpisPadraoMarcados] = useState<Set<number>>(new Set())
 
   const [novoDependenteNome, setNovoDependenteNome] = useState('')
   const [novoDependenteParentesco, setNovoDependenteParentesco] = useState('')
@@ -219,17 +222,19 @@ export default function FuncionarioDetalhes() {
     else carregar(false)
   }
 
+  // Só os itens da lista padrão que foram marcados (o que o funcionário recebeu de fato)
   async function adicionarEpisPadrao() {
+    const escolhidos = EPIS_PADRAO.filter((_, i) => episPadraoMarcados.has(i))
+    if (escolhidos.length === 0) return
     setAdicionandoEpisPadrao(true)
 
-    const hoje = new Date().toISOString().slice(0, 10)
     const { error } = await supabase.from('epis_funcionario').insert(
-      EPIS_PADRAO.map((epi) => ({
+      escolhidos.map((epi) => ({
         funcionario_id: id,
         tipo_epi: epi.tipo_epi,
         quantidade: epi.quantidade,
         numero_ca: epi.numero_ca,
-        data_entrega: hoje,
+        data_entrega: novoEpiEntrega || hojeISO(),
       }))
     )
 
@@ -240,7 +245,29 @@ export default function FuncionarioDetalhes() {
       return
     }
 
-    carregar()
+    setMostrarListaPadrao(false)
+    setEpisPadraoMarcados(new Set())
+    carregar(false)
+  }
+
+  function alternarEpiPadrao(i: number) {
+    setEpisPadraoMarcados((atual) => {
+      const novo = new Set(atual)
+      if (novo.has(i)) novo.delete(i)
+      else novo.add(i)
+      return novo
+    })
+  }
+
+  async function editarCaEpi(epi: EpiFuncionario) {
+    const novo = window.prompt(`Número do CA de "${epi.tipo_epi}":`, epi.numero_ca ?? '')
+    if (novo === null) return
+    const { error } = await supabase
+      .from('epis_funcionario')
+      .update({ numero_ca: novo.trim() || null })
+      .eq('id', epi.id)
+    if (error) setError(error.message)
+    else carregar(false)
   }
 
   // Os modelos de PDF chegam por "m" (carregados só na hora de gerar)
@@ -293,7 +320,7 @@ export default function FuncionarioDetalhes() {
       await gerarEAbrirPdf(montarDocumento(tipo, funcionario), nomeArquivo(tipo))
       registrarAcesso('gerar_pdf', { funcionarioId: funcionario.id, descricao: tipoDocumentoLabel[tipo] })
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao gerar PDF.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao gerar PDF.')
     } finally {
       setGerandoPdf(null)
     }
@@ -304,12 +331,12 @@ export default function FuncionarioDetalhes() {
 
     const signatarios = signatariosPara(tipo)
     if (typeof signatarios === 'string') {
-      setError(signatarios)
+      setAvisoAssinatura(signatarios)
       return
     }
 
     setEnviandoAssinatura(tipo)
-    setError(null)
+    setAvisoAssinatura(null)
 
     try {
       const blob = await gerarBlobPdf(montarDocumento(tipo, funcionario))
@@ -322,13 +349,13 @@ export default function FuncionarioDetalhes() {
       })
 
       if (erroInsert) {
-        setError(erroInsert.message)
+        setAvisoAssinatura(`Enviado à Autentique, mas não registrado no ERP: ${erroInsert.message}`)
         return
       }
 
       carregar()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao enviar para assinatura.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao enviar para assinatura.')
     } finally {
       setEnviandoAssinatura(null)
     }
@@ -401,15 +428,17 @@ export default function FuncionarioDetalhes() {
     if (!arquivo || !categoriaUpload) return
 
     setEnviando(true)
-    setError(null)
+    setAvisoDocumento(null)
 
-    const caminho = `${id}/${Date.now()}-${arquivo.name}`
+    // O Storage não aceita acentos/símbolos no caminho ("Invalid key"): grava com
+    // nome limpo; o nome original continua aparecendo no sistema (nome_arquivo)
+    const caminho = `${id}/${Date.now()}-${nomeSeguroParaStorage(arquivo.name)}`
 
     const { error: erroUpload } = await supabase.storage.from('documentos-funcionarios').upload(caminho, arquivo)
 
     if (erroUpload) {
       setEnviando(false)
-      setError(erroUpload.message)
+      setAvisoDocumento(`Não foi possível anexar: ${erroUpload.message}`)
       return
     }
 
@@ -427,7 +456,7 @@ export default function FuncionarioDetalhes() {
 
     if (erroInsert) {
       setEnviando(false)
-      setError(erroInsert.message)
+      setAvisoDocumento(`Arquivo enviado, mas não foi registrado: ${erroInsert.message}`)
       return
     }
 
@@ -691,13 +720,18 @@ export default function FuncionarioDetalhes() {
           )
         })}
 
+        {avisoAssinatura && (
+          <p className="nota" role="alert" style={{ borderLeftColor: 'var(--danger)', color: 'var(--text)' }}>
+            {avisoAssinatura}
+          </p>
+        )}
+
         {envios.length > 0 && (
           <>
             <h2 style={{ marginTop: 16, fontSize: 15 }}>Histórico de assinaturas</h2>
             {conferindo && (
               <p style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>Conferindo assinaturas na Autentique...</p>
             )}
-            {avisoAssinatura && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoAssinatura}</p>}
             <table>
               <thead>
                 <tr>
@@ -1071,12 +1105,59 @@ export default function FuncionarioDetalhes() {
         <h2>
           <HardHat size={18} /> EPIs entregues
         </h2>
-        {epis.length === 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <p style={{ marginBottom: 8 }}>Nenhum EPI cadastrado ainda.</p>
-            <button type="button" disabled={adicionandoEpisPadrao} onClick={adicionarEpisPadrao}>
-              {adicionandoEpisPadrao ? 'Adicionando...' : 'Usar lista padrão de EPIs'}
-            </button>
+        {epis.length === 0 && !mostrarListaPadrao && <p style={{ marginBottom: 8 }}>Nenhum EPI cadastrado ainda.</p>}
+        {!mostrarListaPadrao ? (
+          <button type="button" style={{ marginBottom: 12 }} onClick={() => setMostrarListaPadrao(true)}>
+            <ListChecks size={16} /> Escolher da lista padrão de EPIs
+          </button>
+        ) : (
+          <div className="lista-padrao-epi">
+            <p className="sub" style={{ margin: '0 0 8px' }}>
+              Marque o que o funcionário recebeu. Entrega em{' '}
+              <input
+                type="date"
+                aria-label="Data de entrega"
+                value={novoEpiEntrega}
+                onChange={(e) => setNovoEpiEntrega(e.target.value)}
+                style={{ width: 'auto', display: 'inline-block' }}
+              />
+            </p>
+            <div className="lista-padrao-itens">
+              {EPIS_PADRAO.map((epi, i) => (
+                <label key={epi.tipo_epi} className="check-linha" style={{ marginTop: 0 }}>
+                  <input type="checkbox" checked={episPadraoMarcados.has(i)} onChange={() => alternarEpiPadrao(i)} />
+                  <span>
+                    {epi.quantidade}× {epi.tipo_epi}
+                    <span className="sub" style={{ display: 'inline', marginLeft: 6 }}>
+                      {epi.numero_ca ? `CA ${epi.numero_ca}` : 'sem CA'}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="primary"
+                disabled={adicionandoEpisPadrao || episPadraoMarcados.size === 0}
+                onClick={adicionarEpisPadrao}
+              >
+                {adicionandoEpisPadrao ? 'Adicionando...' : `Adicionar ${episPadraoMarcados.size} marcado(s)`}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setEpisPadraoMarcados(
+                    episPadraoMarcados.size === EPIS_PADRAO.length ? new Set() : new Set(EPIS_PADRAO.map((_, i) => i))
+                  )
+                }
+              >
+                {episPadraoMarcados.size === EPIS_PADRAO.length ? 'Desmarcar todos' : 'Marcar todos'}
+              </button>
+              <button type="button" onClick={() => setMostrarListaPadrao(false)}>
+                Cancelar
+              </button>
+            </div>
           </div>
         )}
         {epis.length > 0 && (
@@ -1097,7 +1178,11 @@ export default function FuncionarioDetalhes() {
                 <tr key={epi.id}>
                   <td>{epi.quantidade}</td>
                   <td>{epi.tipo_epi}</td>
-                  <td>{epi.numero_ca ?? '—'}</td>
+                  <td>
+                    <button type="button" className="link-btn" title="Alterar o número do CA" onClick={() => editarCaEpi(epi)}>
+                      {epi.numero_ca ?? '—'} <Pencil size={13} />
+                    </button>
+                  </td>
                   <td>{formatarData(epi.data_entrega)}</td>
                   <td>{formatarData(epi.data_devolucao)}</td>
                   <td>{epi.fabricante ?? '—'}</td>

@@ -119,7 +119,7 @@ export default function PrestadorDetalhes() {
         `contrato-prestacao-servicos-${prestador.razao_social}.pdf`
       )
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao gerar PDF.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao gerar PDF.')
     } finally {
       setGerandoPdf(null)
     }
@@ -129,12 +129,12 @@ export default function PrestadorDetalhes() {
     if (!prestador) return
 
     if (!prestador.email) {
-      setError('Este prestador não tem e-mail cadastrado. Edite o cadastro e adicione um e-mail antes de enviar para assinatura.')
+      setAvisoAssinatura('Este prestador não tem e-mail cadastrado. Edite o cadastro e adicione um e-mail antes de enviar para assinatura.')
       return
     }
 
     setEnviandoAssinatura(contrato.id)
-    setError(null)
+    setAvisoAssinatura(null)
 
     try {
       const obra = obras.find((o) => o.id === contrato.obra_id) ?? null
@@ -152,13 +152,13 @@ export default function PrestadorDetalhes() {
       })
 
       if (erroInsert) {
-        setError(erroInsert.message)
+        setAvisoAssinatura(erroInsert.message)
         return
       }
 
       carregar()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao enviar para assinatura.')
+      setAvisoAssinatura(e instanceof Error ? e.message : 'Erro ao enviar para assinatura.')
     } finally {
       setEnviandoAssinatura(null)
     }
@@ -396,13 +396,18 @@ export default function PrestadorDetalhes() {
         </form>
       </section>
 
+      {avisoAssinatura && (
+        <p className="nota" role="alert" style={{ borderLeftColor: 'var(--danger)', color: 'var(--text)' }}>
+          {avisoAssinatura}
+        </p>
+      )}
+
       {envios.length > 0 && (
         <section style={{ marginTop: 24, marginBottom: 24 }}>
           <h2>Histórico de assinaturas</h2>
           {conferindo && (
             <p style={{ color: 'var(--text-muted)', margin: '0 0 8px' }}>Conferindo assinaturas na Autentique...</p>
           )}
-          {avisoAssinatura && <p style={{ color: '#b45309', margin: '0 0 8px' }}>{avisoAssinatura}</p>}
           <table>
             <thead>
               <tr>

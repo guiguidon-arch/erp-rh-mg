@@ -60,10 +60,11 @@ export async function enviarParaAssinatura(pdfBlob: Blob, nomeDocumento: string,
 
   const resposta = await chamarApi('/api/autentique-enviar', { nomeDocumento, pdfBase64, signatarios })
 
-  const dados = await resposta.json()
+  const dados = await resposta.json().catch(() => ({}))
 
   if (!resposta.ok) {
-    throw new Error(dados.error || 'Erro ao enviar para assinatura.')
+    if (resposta.status === 413) throw new Error('O PDF ficou grande demais para enviar pelo sistema. Use "Baixar PDF".')
+    throw new Error(dados.error || `Erro ao enviar para assinatura (HTTP ${resposta.status}).`)
   }
 
   return dados as { documentId: string; signatures: Array<{ email: string; link: { short_link: string } | null }> }
