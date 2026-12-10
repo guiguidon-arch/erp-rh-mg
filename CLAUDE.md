@@ -366,3 +366,17 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
 - [ ] Próximo: item 6 do roadmap (importador de ponto) — aguardando o usuário
   conseguir um arquivo de exemplo com a empresa de ponto (AFD/AEJ ou planilha
   do mês); o exemplo .xlsx citado antes não está mais em Downloads
+- [x] Correções pedidas pelo RH (2026-12-10):
+  - Anexo com acento/símbolos no nome dava "Invalid key" (Supabase Storage só
+    aceita ASCII no caminho): caminho agora usa `nomeSeguroParaStorage()`
+    (`src/lib/documentos.ts`); o nome original fica em `nome_arquivo`. Erros de
+    anexo e de assinatura aparecem na própria seção (não usam `setError`, que
+    troca a página toda).
+  - CAs da lista padrão de EPIs atualizados (`src/lib/episPadrao.ts`). Na aba
+    EPIs, "Escolher da lista padrão" deixa marcar só o que foi entregue; o CA
+    de um EPI já cadastrado é editável (clique no número). EPIs antigos no
+    banco continuam com os CAs que tinham.
+  - Ficha de EPI (PDF) com coluna "Recebido" e caixa para ticar cada item.
+  - Autentique: recusa por limite do plano vira mensagem clara sugerindo
+    "Baixar PDF" + assinatura em papel (anexar na categoria certa conta no
+    checklist de admissão).
