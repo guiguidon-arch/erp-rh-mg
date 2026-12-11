@@ -172,6 +172,7 @@ function assinado(tipo: TipoDocumentoAssinatura, documentos: DocResumo[], envios
     contrato_experiencia: 'contrato_experiencia',
     contrato_prestacao: 'contrato_prestacao_servicos',
     ficha_epi: 'ficha_epi',
+    recibo_pagamento: 'recibo_pagamento',
   }
   return (
     envios.some((e) => e.tipo_documento === tipo && e.status === 'assinado') ||

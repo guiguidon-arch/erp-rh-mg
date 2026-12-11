@@ -54,6 +54,9 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/prestadores" style={linkStyle}>
               Prestadores
             </NavLink>
+            <NavLink to="/pagamentos" style={linkStyle}>
+              Pagamentos
+            </NavLink>
             <NavLink to="/auditoria" style={linkStyle}>
               Auditoria
             </NavLink>

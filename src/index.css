@@ -814,3 +814,107 @@ button.badge-btn:hover {
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 6px 16px;
 }
+
+/* ---------- Pagamentos ---------- */
+.card-secao {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 18px;
+  background: var(--bg);
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px 14px;
+}
+.form-grid .field label {
+  display: block;
+  margin-bottom: 4px;
+}
+.grupo-obra {
+  margin-top: 22px;
+}
+.grupo-obra-titulo {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  border-bottom: 2px solid var(--accent-border);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+.grupo-obra-titulo h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.pagamento-linha td {
+  vertical-align: top;
+}
+.pagamento-linha.aberta td {
+  background: var(--accent-soft);
+}
+.pagamento-painel td {
+  background: var(--accent-soft);
+  padding: 12px 14px 16px;
+}
+.itens-tabela {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.itens-tabela td,
+.itens-tabela th {
+  padding: 4px 6px;
+}
+.itens-tabela input,
+.itens-tabela select {
+  width: 100%;
+  min-width: 0;
+}
+.valor {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.desconto {
+  color: var(--danger);
+}
+.barra-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.total-geral {
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 17px;
+}
+@media (max-width: 800px) {
+  .tabela-rolavel {
+    overflow-x: auto;
+  }
+}
+.botao-arquivo {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+.botao-arquivo:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}

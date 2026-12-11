@@ -61,6 +61,7 @@ const tipoDocumentoLabel: Record<TipoDocumentoAssinatura, string> = {
   contrato_experiencia: 'Contrato de Experiência',
   contrato_prestacao: 'Contrato de Prestação de Serviços',
   ficha_epi: 'Ficha de EPI',
+  recibo_pagamento: 'Recibo de Pagamento',
 }
 
 const statusAssinaturaLabel: Record<EnvioAssinatura['status'], string> = {
@@ -286,6 +287,7 @@ export default function FuncionarioDetalhes() {
       contrato_experiencia: 'contrato-experiencia',
       contrato_prestacao: 'contrato-prestacao-servicos',
       ficha_epi: 'ficha-epi',
+      recibo_pagamento: 'recibo-pagamento',
     }
     return `${prefixos[tipo]}-${funcionario?.nome}.pdf`
   }
@@ -744,7 +746,7 @@ export default function FuncionarioDetalhes() {
               <tbody>
                 {envios.map((envio) => (
                   <tr key={envio.id}>
-                    <td>{tipoDocumentoLabel[envio.tipo_documento]}</td>
+                    <td>{envio.titulo ?? tipoDocumentoLabel[envio.tipo_documento]}</td>
                     <td>
                       <span
                         className={`badge ${envio.status === 'assinado' ? 'ok' : envio.status === 'rejeitado' ? 'perigo' : 'aviso'}`}

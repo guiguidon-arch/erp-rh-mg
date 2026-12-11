@@ -29,6 +29,7 @@ const categoriaLabel: Record<string, string> = {
   contrato_experiencia: 'Contrato de experiência',
   contrato_prestacao_servicos: 'Contrato de prestação de serviços',
   ficha_epi: 'Ficha de EPI',
+  recibo_pagamento: 'Recibo de pagamento',
   outro: 'Outro',
 }
 

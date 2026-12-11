@@ -17,6 +17,8 @@ const PrestadorForm = lazy(() => import('./pages/prestadores/PrestadorForm'))
 const PrestadorDetalhes = lazy(() => import('./pages/prestadores/PrestadorDetalhes'))
 const TrocarSenha = lazy(() => import('./pages/TrocarSenha'))
 const Auditoria = lazy(() => import('./pages/Auditoria'))
+const PagamentosList = lazy(() => import('./pages/pagamentos/PagamentosList'))
+const FolhaPagamentoDetalhes = lazy(() => import('./pages/pagamentos/FolhaPagamentoDetalhes'))
 
 function Telas() {
   // A chave faz o "protetor contra tela branca" zerar ao trocar de tela
@@ -39,6 +41,8 @@ function Telas() {
           <Route path="/prestadores/:id/editar" element={<PrestadorForm />} />
           <Route path="/trocar-senha" element={<TrocarSenha />} />
           <Route path="/auditoria" element={<Auditoria />} />
+          <Route path="/pagamentos" element={<PagamentosList />} />
+          <Route path="/pagamentos/:id" element={<FolhaPagamentoDetalhes />} />
           <Route path="*" element={<p>Página não encontrada.</p>} />
         </Routes>
       </Suspense>

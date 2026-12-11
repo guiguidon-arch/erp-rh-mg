@@ -10,13 +10,14 @@ import { createClient } from '@supabase/supabase-js'
 import { consultarDocumento } from './_autentique.js'
 import { enviarArquivoSharePoint, subpastasFuncionario } from './_sharepoint.js'
 
-type TipoDocumento = 'ficha_registro' | 'contrato_experiencia' | 'contrato_prestacao' | 'ficha_epi'
+type TipoDocumento = 'ficha_registro' | 'contrato_experiencia' | 'contrato_prestacao' | 'ficha_epi' | 'recibo_pagamento'
 
 const rotuloDocumento: Record<TipoDocumento, string> = {
   ficha_registro: 'Ficha de Cadastro de Empregado',
   contrato_experiencia: 'Contrato de Experiência',
   contrato_prestacao: 'Contrato de Prestação de Serviços',
   ficha_epi: 'Ficha de EPI',
+  recibo_pagamento: 'Recibo de Pagamento',
 }
 
 // Categoria na seção "Documentos" do funcionário
@@ -25,6 +26,7 @@ const categoriaDocumento: Record<TipoDocumento, string> = {
   contrato_experiencia: 'contrato_experiencia',
   contrato_prestacao: 'contrato_prestacao_servicos',
   ficha_epi: 'ficha_epi',
+  recibo_pagamento: 'recibo_pagamento',
 }
 
 interface Envio {
@@ -34,6 +36,8 @@ interface Envio {
   status: string
   link_documento: string | null
   storage_path_assinado: string | null
+  pagamento_id: string | null
+  titulo: string | null
   funcionario_id: string | null
   prestador_id: string | null
   funcionario: { nome: string; obra: { nome: string } | null } | null
@@ -87,7 +91,7 @@ async function sincronizarUm(supabase: ReturnType<typeof clienteAdmin>, envio: E
   const nomePessoa = envio.funcionario?.nome ?? envio.prestador?.razao_social ?? 'Sem nome'
   const resultado: ResultadoSincronizacao = {
     envioId: envio.id,
-    documento: `${rotuloDocumento[envio.tipo_documento]} - ${nomePessoa}`,
+    documento: `${envio.titulo ?? rotuloDocumento[envio.tipo_documento]} - ${nomePessoa}`,
     status: envio.status,
     arquivado: false,
     sharepoint: null,
@@ -137,9 +141,14 @@ async function sincronizarUm(supabase: ReturnType<typeof clienteAdmin>, envio: E
       await supabase.from('documentos_funcionario').insert({
         funcionario_id: envio.funcionario_id,
         categoria: categoriaDocumento[envio.tipo_documento],
-        nome_arquivo: `${rotuloDocumento[envio.tipo_documento]} (assinado).pdf`,
+        nome_arquivo: `${envio.titulo ?? rotuloDocumento[envio.tipo_documento]} (assinado).pdf`,
         storage_path: caminho,
       })
+    }
+
+    // Recibo semanal: marca a linha da semana como "recibo assinado"
+    if (envio.pagamento_id) {
+      await supabase.from('pagamentos_folha').update({ recibo_assinado_path: caminho }).eq('id', envio.pagamento_id)
     }
 
     // Cópia no SharePoint (opcional; uma falha aqui não desfaz o arquivamento)

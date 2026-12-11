@@ -26,6 +26,10 @@ export const tabelaAuditoriaLabel: Record<string, string> = {
   envios_assinatura: 'Assinatura',
   prestadores: 'Prestador',
   contratos_prestador: 'Contrato de prestador',
+  folhas_pagamento: 'Semana de pagamentos',
+  pagamentos_folha: 'Pagamento',
+  itens_pagamento: 'Lançamento de pagamento',
+  emprestimos_funcionario: 'Empréstimo',
 }
 
 const vistosNestaSessao = new Set<string>()

@@ -380,3 +380,29 @@ Sistema de RH para empresa brasileira com 11–50 funcionários. O responsável 
   - Autentique: recusa por limite do plano vira mensagem clara sugerindo
     "Baixar PDF" + assinatura em papel (anexar na categoria certa conta no
     checklist de admissão).
+- [x] Aba **Pagamentos** (2026-12-11, migration `0014_pagamentos.sql`), substitui a
+  planilha semanal "PAGAMENTOS dd-mm-aaaa.xlsx" (uma seção por obra, detalhes
+  escondidos em comentários). Decisões do usuário: recibos em papel com opção
+  de Autentique por pessoa; quem não tem cadastro entra por "Cadastro rápido"
+  (nome, CPF, função, obra, PIX, diária); salário de mensalista é digitado
+  toda vez (vem da contabilidade); resumo semanal de HE/bônus/feriados/sábados/
+  domingos para a contabilidade (risco de "pagamento por fora" foi explicado).
+  - Tabelas: `folhas_pagamento` (semana aberta/fechada), `pagamentos_folha`
+    (uma linha por pessoa, com CÓPIA dos dados de pagamento; funcionário ou
+    "outro" — marmitaria/fornecedor), `itens_pagamento` (proventos/descontos =
+    quantidade × valor unitário, coluna `valor` gerada), `emprestimos_funcionario`
+    + view `emprestimos_saldo` (saldo = total − descontos lançados).
+    Funcionário ganhou `valor_diaria`, `valor_hora_extra`, `valor_bonus_dia`,
+    `valor_vt_dia` e `pagamento_favorecido`.
+  - Semana fechada é travada por trigger no banco (`bloquear_folha_fechada`);
+    só o anexo do recibo assinado pode mudar. Reabrir é permitido (auditado).
+  - Categorias e cálculos em `src/lib/pagamentos.ts` (inclui valor por extenso
+    e a planilha CSV para Excel). PDFs em `src/pdf/Pagamentos.tsx`: relação
+    (paisagem, por obra, detalhamento visível), recibos (2 por A4, com linha de
+    corte) e resumo para a contabilidade.
+  - Recibo pela Autentique: só com a semana fechada; `envios_assinatura` ganhou
+    tipo `recibo_pagamento`, `pagamento_id` e `titulo`. Ao assinar, o servidor
+    arquiva na ficha (categoria `recibo_pagamento`) e marca a linha da semana.
+    Via em papel: "Anexar recibo assinado" (vai para Documentos + SharePoint).
+  - Testado no navegador com dados simulados (sem login); falta o teste real
+    depois de rodar a migration.

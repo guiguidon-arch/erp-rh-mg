@@ -92,6 +92,12 @@ export interface Funcionario {
   enviado_contabilidade_em: string | null
   desligamento_enviado_contabilidade_em: string | null
 
+  valor_diaria: number | null
+  valor_hora_extra: number | null
+  valor_bonus_dia: number | null
+  valor_vt_dia: number | null
+  pagamento_favorecido: string | null
+
   created_at: string
   updated_at: string
 }
@@ -185,7 +191,12 @@ export interface ContratoPrestadorComRelacoes extends ContratoPrestador {
   obra: Pick<Obra, 'id' | 'nome'> | null
 }
 
-export type TipoDocumentoAssinatura = 'ficha_registro' | 'contrato_experiencia' | 'contrato_prestacao' | 'ficha_epi'
+export type TipoDocumentoAssinatura =
+  | 'ficha_registro'
+  | 'contrato_experiencia'
+  | 'contrato_prestacao'
+  | 'ficha_epi'
+  | 'recibo_pagamento'
 export type StatusEnvioAssinatura = 'enviado' | 'assinado' | 'rejeitado'
 
 export interface EnvioAssinatura {
@@ -198,6 +209,8 @@ export interface EnvioAssinatura {
   status: StatusEnvioAssinatura
   link_documento: string | null
   storage_path_assinado: string | null
+  pagamento_id?: string | null
+  titulo?: string | null
   enviado_por: string | null
   created_at: string
   updated_at: string
@@ -214,6 +227,7 @@ export type CategoriaDocumento =
   | 'contrato_experiencia'
   | 'contrato_prestacao_servicos'
   | 'ficha_epi'
+  | 'recibo_pagamento'
   | 'outro'
 
 export interface DocumentoFuncionario {
